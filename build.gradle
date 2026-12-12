@@ -50,6 +50,7 @@ neoForge.addModdingDependenciesTo(sourceSets.test)
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+    options.compilerArgs << '-Xlint:deprecation'
 }
 
 idea {
@@ -57,4 +58,9 @@ idea {
         downloadSources = true
         downloadJavadoc = true
     }
+}
+
+// src/test holds NeoForge game tests (run with runGameTestServer), not JUnit tests.
+tasks.named('test') {
+    failOnNoDiscoveredTests = false
 }

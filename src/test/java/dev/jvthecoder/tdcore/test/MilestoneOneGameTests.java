@@ -27,7 +27,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder(TdCore.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class MilestoneOneGameTests {
-    private static final String ARENA = "arena";
+    private static final String ARENA = TestArenas.ARENA;
     private static final BlockPos CORE = new BlockPos(10, 1, 10);
     private static final BlockPos MILITIA_POST = new BlockPos(10, 1, 13);
     private static final BlockPos ZOMBIE_START = new BlockPos(10, 1, 19);
@@ -115,22 +115,7 @@ public final class MilestoneOneGameTests {
     // ---- Helpers ----------------------------------------------------------------------------
 
     private static void buildArena(GameTestHelper helper) {
-        for (int x = 0; x < 21; x++) {
-            for (int z = 0; z < 21; z++) {
-                helper.setBlock(x, 0, z, Blocks.STONE);
-            }
-        }
-        // Night, so zombies don't burn in the sun and end the test for the wrong reason.
-        helper.setNight();
-        // The test server has no players, and a level with no players and no forced chunks stops
-        // ticking entities after 300 ticks. Force-load the arena so longer tests keep running.
-        BlockPos min = helper.absolutePos(BlockPos.ZERO);
-        BlockPos max = helper.absolutePos(new BlockPos(20, 0, 20));
-        for (int cx = Math.min(min.getX(), max.getX()) >> 4; cx <= Math.max(min.getX(), max.getX()) >> 4; cx++) {
-            for (int cz = Math.min(min.getZ(), max.getZ()) >> 4; cz <= Math.max(min.getZ(), max.getZ()) >> 4; cz++) {
-                helper.getLevel().setChunkForced(cx, cz, true);
-            }
-        }
+        TestArenas.floor(helper, 21);
     }
 
     private static CoreBlockEntity buildArenaWithCore(GameTestHelper helper) {

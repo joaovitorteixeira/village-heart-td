@@ -1,0 +1,39 @@
+{
+  "rounds": [
+    6
+  ],
+  "groups": [
+    {
+      "entity": "minecraft:husk",
+      "count": 8,
+      "burst": 4,
+      "interval_ticks": 100
+    },
+    {
+      "entity": "minecraft:skeleton",
+      "count": 5,
+      "burst": 2,
+      "interval_ticks": 140,
+      "delay_ticks": 200
+    },
+    {
+      "entity": "minecraft:spider",
+      "count": 3,
+      "burst": 1,
+      "interval_ticks": 160,
+      "delay_ticks": 300
+    },
+    {
+      "entity": "minecraft:witch",
+      "count": 1,
+      "burst": 1,
+      "interval_ticks": 100,
+      "delay_ticks": 600
+    }
+  ],
+  "modifier_rolls": 1,
+  "reward": {
+    "coins": 30,
+    "loot_table": "tdcore:rewards/tier2"
+  }
+}

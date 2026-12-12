@@ -1,0 +1,38 @@
+{
+  "rounds": [
+    10
+  ],
+  "groups": [
+    {
+      "entity": "minecraft:ravager",
+      "count": 1,
+      "burst": 1,
+      "interval_ticks": 100,
+      "delay_ticks": 400
+    },
+    {
+      "entity": "minecraft:vindicator",
+      "count": 3,
+      "burst": 1,
+      "interval_ticks": 120,
+      "delay_ticks": 200
+    },
+    {
+      "entity": "minecraft:pillager",
+      "count": 4,
+      "burst": 2,
+      "interval_ticks": 140
+    },
+    {
+      "entity": "minecraft:zombie",
+      "count": 8,
+      "burst": 4,
+      "interval_ticks": 100
+    }
+  ],
+  "modifier_rolls": 2,
+  "reward": {
+    "coins": 100,
+    "loot_table": "tdcore:rewards/tier2"
+  }
+}

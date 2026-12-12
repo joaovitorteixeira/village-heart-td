@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "tdcore:block/spawn_portal"
+    }
+  }
+}

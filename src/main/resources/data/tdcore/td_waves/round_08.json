@@ -1,0 +1,39 @@
+{
+  "rounds": [
+    8
+  ],
+  "groups": [
+    {
+      "entity": "minecraft:zombie",
+      "count": 10,
+      "burst": 4,
+      "interval_ticks": 100
+    },
+    {
+      "entity": "minecraft:stray",
+      "count": 6,
+      "burst": 2,
+      "interval_ticks": 140,
+      "delay_ticks": 200
+    },
+    {
+      "entity": "minecraft:spider",
+      "count": 5,
+      "burst": 2,
+      "interval_ticks": 160,
+      "delay_ticks": 300
+    },
+    {
+      "entity": "minecraft:creeper",
+      "count": 2,
+      "burst": 1,
+      "interval_ticks": 200,
+      "delay_ticks": 400
+    }
+  ],
+  "modifier_rolls": 1,
+  "reward": {
+    "coins": 45,
+    "loot_table": "tdcore:rewards/tier2"
+  }
+}

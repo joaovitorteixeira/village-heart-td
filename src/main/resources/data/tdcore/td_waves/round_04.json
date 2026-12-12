@@ -1,0 +1,32 @@
+{
+  "rounds": [
+    4
+  ],
+  "groups": [
+    {
+      "entity": "minecraft:zombie",
+      "count": 7,
+      "burst": 3,
+      "interval_ticks": 100
+    },
+    {
+      "entity": "minecraft:skeleton",
+      "count": 4,
+      "burst": 2,
+      "interval_ticks": 140,
+      "delay_ticks": 200
+    },
+    {
+      "entity": "minecraft:spider",
+      "count": 3,
+      "burst": 1,
+      "interval_ticks": 160,
+      "delay_ticks": 300
+    }
+  ],
+  "modifier_rolls": 0,
+  "reward": {
+    "coins": 25,
+    "loot_table": "tdcore:rewards/tier1"
+  }
+}

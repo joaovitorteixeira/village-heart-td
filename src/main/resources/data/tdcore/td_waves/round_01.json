@@ -1,0 +1,18 @@
+{
+  "rounds": [
+    1
+  ],
+  "groups": [
+    {
+      "entity": "minecraft:zombie",
+      "count": 4,
+      "burst": 2,
+      "interval_ticks": 120
+    }
+  ],
+  "modifier_rolls": 0,
+  "reward": {
+    "coins": 10,
+    "loot_table": "tdcore:rewards/tier1"
+  }
+}

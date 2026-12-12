@@ -2,7 +2,9 @@
 
 Custom mod for the tower defense modpack. Minecraft **1.21.1**, **NeoForge 21.1.256**, Java 21.
 
-This is **Milestone 1: Foundation** from the design doc:
+This covers **Milestone 1: Foundation** and **Milestone 2: Waves** from the design doc.
+
+**Milestone 1**
 
 - **Heart of the Village** (Core block) with 200 HP, a boss bar for nearby players, and a status message on right-click.
   Monsters within 32 blocks with nothing to fight walk to it, and monsters touching it damage it every second.
@@ -12,6 +14,25 @@ This is **Milestone 1: Foundation** from the design doc:
 - **Militia** class: iron sword, guards a 12-block radius around its post (where it was spawned), returns to the post when idle,
   attack speed from its stat, gains XP from kills and levels up to 10.
 - Units are saved with their class, level, XP, post and modifiers.
+
+**Milestone 2**
+
+- **Wave Director** (`WaveDirector`, world SavedData): Preparation countdown, Combat, Reward, Defeat. Saved mid-round,
+  so a restart resumes the same wave, queue and live mobs.
+- **One Core per world.** Placing it starts the run. It can't be mined once round 1 starts.
+  Sneak + use it with an empty hand is the **Start button** (skips the rest of Preparation).
+- **Spawn Portal** block: where monsters enter. Not within `portalMinDistance` (24) of the Core.
+  Portals open in placement order at rounds 1, 6, 11 and 21. With no open Portal, mobs come from a ring around the Core.
+- **Path Marker** tool: draws a Portal's lane of waypoints, shown with particles while held.
+  Mobs path waypoint to waypoint, then to the Core. A mob that stops making progress breaks the block in its way,
+  so walls slow a lane but can't seal the Core.
+- **Scaling** (config): count = ⌊c₀·(1 + 0.15r)·(1 + 0.5(p − 1))⌋, health ×(1 + 0.08r), damage ×(1 + 0.05r).
+- **Wave modifiers** from round 5: Armored, Swift, Warded, Regenerating, Sappers, Splitting (weighted pool).
+- **Wave JSON** in `data/<ns>/td_waves/`: hand-written rounds 1–10 plus one template per tier for every other round.
+  Reloads with `/reload`.
+- **Rewards**: a loot table per tier goes to every player in the Core's dimension. Coins are announced only (see limits).
+- **HUD** (top left): round, countdown or monsters left, modifiers and Core HP, synced from the server.
+- **`/td`** commands: `status` for everyone. For ops: `start`, `round <n>`, `prep <seconds>`, `killwave`, `reset`.
 
 ## Run it
 
@@ -27,51 +48,89 @@ The wrapper uses Gradle 9.1.0 and ModDevGradle 2.0.148. If Gradle complains abou
 Building needs a full **JDK 21** (with `javac`), not only a Java runtime: NeoForge recompiles Minecraft during setup
 and fails with `release version 21 not supported` on a JRE.
 
-## Test the milestone gate
+## Play a run
 
-"A unit defends the Core from a spawned zombie".
+1. Creative world, **Tower Defense** tab. Place the **Heart of the Village**. Round 1 starts in 10 minutes.
+2. Walk at least 24 blocks away and place a **Spawn Portal**.
+3. Hold the **Path Marker**, use it on the Portal, then on the ground along the route you want. Keep waypoints
+   under 32 blocks apart. Sneak + use in the air removes the last one.
+4. Place some **Militia** along the lane and near the Heart, then `/gamemode survival`.
+5. Sneak + use the Heart (or `/td start`) to begin. `/td prep 30` shortens a later Preparation.
 
-### Automated
+## Wave JSON
+
+```json
+{
+  "rounds": [7],
+  "groups": [
+    { "entity": "minecraft:zombie", "count": 12, "burst": 4, "interval_ticks": 100 },
+    { "entity": "minecraft:witch", "count": 2, "delay_ticks": 600 }
+  ],
+  "modifier_rolls": 1,
+  "reward": { "coins": 40, "loot_table": "tdcore:rewards/tier2" }
+}
+```
+
+`count` is the base count c₀ before scaling. `burst` (default 1) mobs spawn every `interval_ticks` (default 100),
+starting after `delay_ticks` (default 0). A template uses `"template_tier": 1..4` instead of `rounds`.
+Look-up order for round r: its own file, then the template for its tier, then a built-in 6-zombie wave.
+
+## Config
+
+`world/serverconfig/tdcore-server.toml`, created on first start. It holds every number above, plus
+`pauseWhenEmpty` (the timer freezes with nobody online), `maxLiveMobs` (60, extra mobs wait in the queue),
+`mobsBreakBlocks`, and `defeatMode`: `END_RUN` (default) or `RESTART_ROUND`, where the Heart comes back at 50% HP.
+
+## Tests
 
 ```bash
 ./gradlew runGameTestServer   # headless; exits non-zero if any test fails
 ```
 
-The game tests live in `src/test` (`MilestoneOneGameTests`) and never ship in the jar. Each one runs in an empty
-21×6×21 arena (`data/tdcore/structure/arena.nbt`) and builds its own floor:
+The game tests live in `src/test` and never ship in the jar. Each runs alone in an empty arena
+(`data/tdcore/structure/arena.nbt` 21×6×21, `arena_large.nbt` 31×8×31) and builds its own floor.
 
 | Test | Checks |
 | --- | --- |
-| `militiadefendscorefromzombie` | The gate: the zombie dies, the Core keeps over half its HP, the Militia lives and returns to its post |
+| `militiadefendscorefromzombie` | **M1 gate**: the zombie dies, the Core keeps over half its HP, the Militia lives and returns to its post |
 | `undefendedcoretakesdamage` | With no defenders a zombie walks to the Core and damages it |
 | `corebreaksatzerohealth` | The Core block breaks at 0 HP |
 | `unitstatssurvivesaveandload` | Class, level, modifiers and morale survive a save and reload with the same final stats |
-
-### By hand
-
-1. Create a creative world, open the **Tower Defense** creative tab.
-2. Place the **Heart of the Village**. Right-click it to see its HP.
-3. Use 2–3 **Militia Spawn Eggs** next to it. Right-click a unit with an empty hand to see its stats.
-4. `/gamemode survival`, then `/summon minecraft:zombie ~15 ~ ~` a few times (or set `/time set night`).
-5. Zombies walk to the Core. Militia intercepts them inside their guard radius, then return to their posts.
-6. Leave the Core undefended to check the damage, boss bar and "has fallen" message.
+| `tenroundsplayendtoend` | **M2 gate**: rounds 1–10 from the shipped JSON each spawn their scaled count at the Portal, roll modifiers from round 5, clear and move on (mobs are killed as they appear) |
+| `mobfollowslanethenhitscore` | A wave mob walks both waypoints in order before it reaches and damages the Core |
+| `mobsbreakthroughwalls` | A plank wall across the arena gets holed, and the mob reaches the Core |
+| `placementandlockrules` | One Core per world, Portal minimum distance, Portal unlock rounds, Core locks at round 1 |
+| `scalingandmodifiers` | Count and health formulas, Armored and Swift, tier boundaries, tier template fallback |
+| `defeatendsrunandclearswave` | END_RUN: wave mobs removed, the run ends, a new Core starts a new run |
+| `defeatrestartsroundwhenconfigured` | RESTART_ROUND: the Core comes back at half HP and the lost round is next |
+| `directorsurvivessaveandload` | A mid-round save keeps state, round, queue, live mobs, modifiers, lanes and the Core |
+| `hudpayloadroundtrip` | The HUD packet encodes and decodes unchanged |
 
 ## Layout
 
 ```
 dev.jvthecoder.tdcore
- ├─ TdCore            mod entry, attribute registration
- ├─ registry/         blocks, items, block entities, entities, creative tab
+ ├─ TdCore            mod entry, config and attribute registration
+ ├─ config/           TdConfig (server config)
+ ├─ registry/         blocks, items, data components, block entities, entities, creative tab
  ├─ core/             CoreBlock, CoreBlockEntity
  ├─ stat/             StatType, StatModifier, StatSheet
  ├─ unit/             UnitEntity, UnitClass, UnitClasses, goal/
- └─ client/           renderer (client only)
+ ├─ wave/             WaveDirector, WaveDefinition(s), WaveMobs, WaveModifier, SpawnPortalBlock,
+ │                    PathMarkerItem, WaveEvents, TdCommands, goal/FollowLaneGoal
+ ├─ net/              WaveHudPayload, TdNetwork
+ └─ client/           renderer, wave HUD (client only)
 ```
 
 ## Known limits (on purpose, for later milestones)
 
+- Rounds 5 and 10 are boss rounds in the design doc. Until bosses arrive (milestone 5), they use an elite escort
+  (Vindicators, and a Ravager in round 10) and drop no Tier Sigil.
+- Coins don't exist yet (milestone 4): round rewards only announce their coin amount, and the Start button pays no bonus.
+- Splitting spawns 2 silverfish per death, which can triple a wave (round 9: 59 mobs becomes 177). Tune in playtests.
+- The HUD and lane particles are compiled and their packet is tested, but they have only been seen in-game if you ran the client.
 - Unit classes are in Java (`UnitClasses`); milestone 3 moves them to data pack JSON.
 - `StatType` is an enum; milestone 3 turns it into a registry for compat modules.
 - The post is the spawn position; Tower blocks come in milestone 3.
 - Units look like weaponsmith villagers and don't show their held sword.
-- Core uses the vanilla crying obsidian texture as a placeholder.
+- Core and Portal use vanilla textures (crying obsidian, respawn anchor) as placeholders.

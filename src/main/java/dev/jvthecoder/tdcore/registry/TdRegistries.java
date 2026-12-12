@@ -4,6 +4,10 @@ import dev.jvthecoder.tdcore.TdCore;
 import dev.jvthecoder.tdcore.core.CoreBlock;
 import dev.jvthecoder.tdcore.core.CoreBlockEntity;
 import dev.jvthecoder.tdcore.unit.UnitEntity;
+import dev.jvthecoder.tdcore.wave.PathMarkerItem;
+import dev.jvthecoder.tdcore.wave.SpawnPortalBlock;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
@@ -16,6 +20,7 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.DeferredSpawnEggItem;
 import net.neoforged.neoforge.registries.DeferredBlock;
@@ -33,6 +38,8 @@ public final class TdRegistries {
             DeferredRegister.create(Registries.ENTITY_TYPE, TdCore.MOD_ID);
     public static final DeferredRegister<CreativeModeTab> TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, TdCore.MOD_ID);
+    public static final DeferredRegister.DataComponents COMPONENTS =
+            DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, TdCore.MOD_ID);
 
     // ---- Core --------------------------------------------------------------------------------
 
@@ -41,13 +48,34 @@ public final class TdRegistries {
                     .mapColor(MapColor.COLOR_PURPLE)
                     .strength(5.0F, 1200.0F)
                     .lightLevel(state -> 10)
-                    .sound(SoundType.AMETHYST)));
+                    .sound(SoundType.AMETHYST)
+                    .pushReaction(PushReaction.BLOCK)));
 
     public static final DeferredItem<BlockItem> CORE_ITEM = ITEMS.registerSimpleBlockItem("core", CORE);
 
     @SuppressWarnings("DataFlowIssue") // the data fixer type is allowed to be null
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CoreBlockEntity>> CORE_BE =
             BLOCK_ENTITIES.register("core", () -> BlockEntityType.Builder.of(CoreBlockEntity::new, CORE.get()).build(null));
+
+    // ---- Waves -------------------------------------------------------------------------------
+
+    public static final DeferredBlock<SpawnPortalBlock> SPAWN_PORTAL = BLOCKS.register("spawn_portal", () -> new SpawnPortalBlock(
+            BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_RED)
+                    .strength(5.0F, 1200.0F)
+                    .lightLevel(state -> 7)
+                    .sound(SoundType.STONE)
+                    .pushReaction(PushReaction.BLOCK)));
+
+    public static final DeferredItem<BlockItem> SPAWN_PORTAL_ITEM = ITEMS.registerSimpleBlockItem("spawn_portal", SPAWN_PORTAL);
+
+    /** The Spawn Portal a Path Marker is editing. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<BlockPos>> SELECTED_PORTAL =
+            COMPONENTS.registerComponentType("selected_portal",
+                    b -> b.persistent(BlockPos.CODEC).networkSynchronized(BlockPos.STREAM_CODEC));
+
+    public static final DeferredItem<PathMarkerItem> PATH_MARKER = ITEMS.register("path_marker",
+            () -> new PathMarkerItem(new Item.Properties().stacksTo(1)));
 
     // ---- Units -------------------------------------------------------------------------------
 
@@ -68,6 +96,8 @@ public final class TdRegistries {
                     .icon(() -> new ItemStack(CORE_ITEM.get()))
                     .displayItems((params, output) -> {
                         output.accept(CORE_ITEM.get());
+                        output.accept(SPAWN_PORTAL_ITEM.get());
+                        output.accept(PATH_MARKER.get());
                         output.accept(UNIT_SPAWN_EGG.get());
                     })
                     .build());
@@ -81,5 +111,6 @@ public final class TdRegistries {
         BLOCK_ENTITIES.register(modBus);
         ENTITIES.register(modBus);
         TABS.register(modBus);
+        COMPONENTS.register(modBus);
     }
 }

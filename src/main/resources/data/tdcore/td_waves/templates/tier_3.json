@@ -1,0 +1,44 @@
+{
+  "template_tier": 3,
+  "groups": [
+    {
+      "entity": "minecraft:husk",
+      "count": 12,
+      "burst": 4,
+      "interval_ticks": 100
+    },
+    {
+      "entity": "minecraft:stray",
+      "count": 8,
+      "burst": 2,
+      "interval_ticks": 140,
+      "delay_ticks": 200
+    },
+    {
+      "entity": "minecraft:cave_spider",
+      "count": 6,
+      "burst": 2,
+      "interval_ticks": 160,
+      "delay_ticks": 300
+    },
+    {
+      "entity": "minecraft:vindicator",
+      "count": 3,
+      "burst": 1,
+      "interval_ticks": 200,
+      "delay_ticks": 400
+    },
+    {
+      "entity": "minecraft:witch",
+      "count": 2,
+      "burst": 1,
+      "interval_ticks": 200,
+      "delay_ticks": 600
+    }
+  ],
+  "modifier_rolls": 2,
+  "reward": {
+    "coins": 70,
+    "loot_table": "tdcore:rewards/tier3"
+  }
+}

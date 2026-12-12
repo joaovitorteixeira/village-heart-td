@@ -1,4 +1,7 @@
 {
   "replace": false,
-  "values": [ "tdcore:core" ]
+  "values": [
+    "tdcore:core",
+    "tdcore:spawn_portal"
+  ]
 }

@@ -1,6 +1,8 @@
 package dev.jvthecoder.tdcore.core;
 
 import dev.jvthecoder.tdcore.registry.TdRegistries;
+import dev.jvthecoder.tdcore.wave.WaveDirector;
+import dev.jvthecoder.tdcore.wave.WaveMobs;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -95,6 +97,9 @@ public class CoreBlockEntity extends BlockEntity {
 
     private void onDestroyed(ServerLevel level, BlockPos pos) {
         bossBar.removeAllPlayers();
+        if (pos.equals(WaveDirector.get(level.getServer()).getCorePos())) {
+            WaveDirector.get(level.getServer()).onCoreDestroyed(level);
+        }
         level.getServer().getPlayerList().broadcastSystemMessage(
                 Component.translatable("message.tdcore.core_destroyed").withStyle(ChatFormatting.RED), false);
         level.playSound(null, pos, SoundEvents.WITHER_DEATH, SoundSource.BLOCKS, 1.0F, 1.0F);
@@ -104,7 +109,8 @@ public class CoreBlockEntity extends BlockEntity {
     private void lureMonsters(ServerLevel level, BlockPos pos) {
         AABB area = new AABB(pos).inflate(LURE_RANGE);
         for (Monster monster : level.getEntitiesOfClass(Monster.class, area, Monster::isAlive)) {
-            if (monster.getTarget() == null) {
+            // Wave mobs follow their lane instead (FollowLaneGoal).
+            if (monster.getTarget() == null && !WaveMobs.isWaveMob(monster)) {
                 monster.getNavigation().moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 1.0);
             }
         }
@@ -138,6 +144,11 @@ public class CoreBlockEntity extends BlockEntity {
 
     public int getMaxHealth() {
         return maxHealth;
+    }
+
+    public void setHealth(int value) {
+        health = Math.max(1, Math.min(maxHealth, value));
+        setChanged();
     }
 
     @Override

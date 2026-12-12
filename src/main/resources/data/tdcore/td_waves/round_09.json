@@ -1,0 +1,46 @@
+{
+  "rounds": [
+    9
+  ],
+  "groups": [
+    {
+      "entity": "minecraft:husk",
+      "count": 10,
+      "burst": 4,
+      "interval_ticks": 100
+    },
+    {
+      "entity": "minecraft:skeleton",
+      "count": 7,
+      "burst": 2,
+      "interval_ticks": 140,
+      "delay_ticks": 200
+    },
+    {
+      "entity": "minecraft:cave_spider",
+      "count": 4,
+      "burst": 2,
+      "interval_ticks": 160,
+      "delay_ticks": 300
+    },
+    {
+      "entity": "minecraft:creeper",
+      "count": 3,
+      "burst": 1,
+      "interval_ticks": 200,
+      "delay_ticks": 400
+    },
+    {
+      "entity": "minecraft:witch",
+      "count": 2,
+      "burst": 1,
+      "interval_ticks": 200,
+      "delay_ticks": 600
+    }
+  ],
+  "modifier_rolls": 2,
+  "reward": {
+    "coins": 50,
+    "loot_table": "tdcore:rewards/tier2"
+  }
+}
