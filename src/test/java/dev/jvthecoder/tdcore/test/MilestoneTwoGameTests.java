@@ -17,11 +17,15 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -190,6 +194,33 @@ public final class MilestoneTwoGameTests {
             director.reset(level.getServer());
             helper.succeed();
         });
+    }
+
+    /**
+     * Right-clicking with the Path Marker, through the same block-then-item order the game uses:
+     * a click on the Portal selects it (the Portal must not swallow the click), clicks on the
+     * ground add waypoints, and sneak-clicking the Portal clears its lane.
+     */
+    public static void pathMarkerSelectsPortalAndAddsWaypoints(GameTestHelper helper) {
+        WaveDirector director = setUp(helper);
+        BlockPos portal = helper.absolutePos(PORTAL);
+        Player player = helper.makeMockPlayer(GameType.CREATIVE);
+        ItemStack marker = new ItemStack(TdRegistries.PATH_MARKER.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, marker);
+
+        helper.useBlock(PORTAL, player);
+        helper.assertTrue(portal.equals(marker.get(TdRegistries.SELECTED_PORTAL.get())),
+                "Clicking the Portal with the Path Marker did not select it");
+
+        helper.useBlock(new BlockPos(15, 0, 10), player);
+        helper.useBlock(new BlockPos(15, 0, 18), player);
+        helper.assertTrue(director.getLane(portal).size() == 2,
+                "Expected 2 waypoints, got " + director.getLane(portal).size());
+
+        player.setShiftKeyDown(true);
+        helper.useBlock(PORTAL, player);
+        helper.assertTrue(director.getLane(portal).isEmpty(), "Sneak-clicking the Portal did not clear the lane");
+        helper.succeed();
     }
 
     /** Scaling follows the design doc formulas, and modifiers change the mob's attributes. */

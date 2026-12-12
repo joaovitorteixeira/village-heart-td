@@ -101,6 +101,7 @@ is a registry entry, not an annotation); add new tests to its list. Each runs al
 | `mob_follows_lane_then_hits_core` | A wave mob walks both waypoints in order before it reaches and damages the Core |
 | `mobs_break_through_walls` | A plank wall across the arena gets holed, and the mob reaches the Core |
 | `placement_and_lock_rules` | One Core per world, Portal minimum distance, Portal unlock rounds, Core locks at round 1 |
+| `path_marker_selects_portal_and_adds_waypoints` | Clicking the Portal with the Path Marker selects it, ground clicks add waypoints, sneak-click clears the lane |
 | `scaling_and_modifiers` | Count and health formulas, Armored and Swift, tier boundaries, tier template fallback |
 | `defeat_ends_run_and_clears_wave` | END_RUN: wave mobs removed, the run ends, a new Core starts a new run |
 | `defeat_restarts_round_when_configured` | RESTART_ROUND: the Core comes back at half HP and the lost round is next |

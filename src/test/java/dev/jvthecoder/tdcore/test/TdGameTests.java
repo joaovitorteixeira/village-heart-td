@@ -35,6 +35,7 @@ public final class TdGameTests {
             new Entry("mob_follows_lane_then_hits_core", MilestoneTwoGameTests::mobFollowsLaneThenHitsCore, TestArenas.ARENA_LARGE, 1500),
             new Entry("mobs_break_through_walls", MilestoneTwoGameTests::mobsBreakThroughWalls, TestArenas.ARENA_LARGE, 2400),
             new Entry("placement_and_lock_rules", MilestoneTwoGameTests::placementAndLockRules, TestArenas.ARENA_LARGE, 100),
+            new Entry("path_marker_selects_portal_and_adds_waypoints", MilestoneTwoGameTests::pathMarkerSelectsPortalAndAddsWaypoints, TestArenas.ARENA_LARGE, 100),
             new Entry("scaling_and_modifiers", MilestoneTwoGameTests::scalingAndModifiers, TestArenas.ARENA_LARGE, 100),
             new Entry("defeat_ends_run_and_clears_wave", MilestoneTwoGameTests::defeatEndsRunAndClearsWave, TestArenas.ARENA_LARGE, 600),
             new Entry("defeat_restarts_round_when_configured", MilestoneTwoGameTests::defeatRestartsRoundWhenConfigured, TestArenas.ARENA_LARGE, 600),
