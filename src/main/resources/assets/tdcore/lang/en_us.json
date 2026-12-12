@@ -1,7 +1,7 @@
 {
   "itemGroup.tdcore": "Tower Defense",
   "block.tdcore.core": "Heart of the Village",
-  "item.tdcore.unit_spawn_egg": "Militia Spawn Egg",
+  "item.tdcore.unit_spawn_egg": "Recruit Spawn Egg",
   "entity.tdcore.unit": "Villager Unit",
   "unit.tdcore.militia": "Militia",
   "bossbar.tdcore.core": "Heart of the Village",

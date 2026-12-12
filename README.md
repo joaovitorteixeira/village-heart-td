@@ -1,5 +1,7 @@
 # Tower Defense Core (`tdcore`)
 
+> **Players:** the game guide is in [`docs/`](docs/README.md). This README is for developers.
+
 Custom mod for the tower defense modpack. Minecraft **1.21.1**, **NeoForge 21.1.268**, Java 21.
 
 This covers **Milestone 1: Foundation**, **Milestone 2: Waves** and **Milestone 3: Classes and compat** from the design doc.

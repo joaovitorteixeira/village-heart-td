@@ -1,0 +1,37 @@
+# Tower Defense: Player Guide
+
+Defend the **Heart of the Village** from rounds of monsters. Build lanes, train villager units at a Barracks, post
+them along the path and keep the Heart alive as long as you can.
+
+> This guide is for players. Modpack and mod developers: see the [developer README](../README.md).
+> It describes version **0.3.0** (Milestone 3). Things marked *coming later* don't exist yet.
+
+## Start here
+
+1. [Getting started](getting-started.md): your first run, step by step.
+
+## How the game works
+
+- [The Heart of the Village](heart.md): what you protect and how you lose.
+- [Waves and rounds](waves.md): phases, Spawn Portals, lanes, scaling, wave modifiers and rewards.
+- [Units](units.md): Recruits, stats, levels, posts, resources and how units fight.
+- [Barracks and training](barracks.md): housing units and turning Recruits into classes.
+
+## Classes
+
+| Class | Role | Trained with | Needs |
+| --- | --- | --- | --- |
+| [Recruit](classes/recruit.md) | Untrained, fights weakly | (every new unit) | |
+| [Militia](classes/militia.md) | Melee guard | Iron Sword | |
+| [Archer](classes/archer.md) | Ranged damage | Bow | |
+| [Cleric](classes/cleric.md) | Healer | Brewing Stand | |
+| [Apprentice Mage](classes/apprentice-mage.md) | Magic damage | Novice Spell Book | Ars Nouveau |
+| [Engineer](classes/engineer.md) | Mans Turrets | Wrench | Create |
+
+See the [class overview](classes/README.md) to compare them.
+
+## Reference
+
+- [Blocks and items](blocks-and-items.md)
+- [Commands and server settings](commands.md)
+- [FAQ and troubleshooting](faq.md)

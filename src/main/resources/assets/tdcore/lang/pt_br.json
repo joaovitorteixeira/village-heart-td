@@ -1,7 +1,7 @@
 {
   "itemGroup.tdcore": "Tower Defense",
   "block.tdcore.core": "Coração da Vila",
-  "item.tdcore.unit_spawn_egg": "Ovo Gerador de Miliciano",
+  "item.tdcore.unit_spawn_egg": "Ovo Gerador de Recruta",
   "entity.tdcore.unit": "Aldeão Soldado",
   "unit.tdcore.militia": "Miliciano",
   "bossbar.tdcore.core": "Coração da Vila",

@@ -1,0 +1,80 @@
+# Waves and rounds
+
+## The phases
+
+Each round goes through these phases. The HUD in the top left always shows where you are.
+
+1. **Preparation.** A countdown (10 minutes by default). Build, train, reposition. Sneak + use the Heart with an
+   empty hand to skip the rest.
+2. **Combat.** Monsters come out of the open Spawn Portals in groups. The HUD shows how many are left.
+3. **Reward.** When the last monster dies, every player in the Heart's dimension gets the round's loot. Then the
+   next Preparation starts.
+4. **Defeat.** The Heart fell. See [the Heart](heart.md#losing).
+
+If nobody is online, the timer and spawns freeze until someone joins.
+
+## Spawn Portals
+
+- Can't be placed within **24 blocks** of the Heart.
+- Open in the order you placed them: the 1st at round **1**, 2nd at round **6**, 3rd at round **11**, 4th at round
+  **21**. A 5th Portal never opens.
+- With no open Portal, monsters appear in a ring around the Heart instead. Always place at least one.
+- More open Portals split the wave between them, so plan a defense for each lane.
+
+## Lanes
+
+Draw a lane with the **Path Marker** (see [Getting started](getting-started.md#3-draw-the-lane)). Monsters walk each
+waypoint in order, then go to the Heart.
+
+A monster that stops making progress **breaks the block in its way**. Walls cost them time, but you can't fully
+seal the Heart.
+
+## Harder every round
+
+The base wave from each round grows:
+
+- **Count:** +15% of the base count per round, and +50% per online player after the first.
+- **Health:** +8% per round.
+- **Damage:** +5% per round.
+
+At most **60** wave monsters are alive at once. The rest wait and come out as others die.
+
+## Rounds
+
+| Round | Monsters (before scaling) | Modifiers | Coins* |
+| --- | --- | --- | --- |
+| 1 | 4 Zombies | 0 | 10 |
+| 2 | 5 Zombies, 2 Skeletons | 0 | 15 |
+| 3 | 6 Zombies, 3 Skeletons, 2 Spiders | 0 | 20 |
+| 4 | 7 Zombies, 4 Skeletons, 3 Spiders | 0 | 25 |
+| 5 | **Elite:** 2 Vindicators, 6 Zombies, 4 Skeletons | 1 | 60 |
+| 6 | 8 Husks, 5 Skeletons, 3 Spiders, 1 Witch | 1 | 30 |
+| 7 | 12 Zombies, 6 Skeletons, 2 Witches | 1 | 40 |
+| 8 | 10 Zombies, 6 Strays, 5 Spiders, 2 Creepers | 1 | 45 |
+| 9 | 10 Husks, 7 Skeletons, 4 Cave Spiders, 3 Creepers, 2 Witches | 2 | 50 |
+| 10 | **Elite:** 1 Ravager, 3 Vindicators, 4 Pillagers, 8 Zombies | 2 | 100 |
+| 11–20 | Husks, Strays, Cave Spiders, Vindicators, Witches | 2 | 70 |
+| 21+ | Zombies, Skeletons, Vindicators, an Evoker and a Ravager | 3 | 120 |
+
+\*Coins are announced but don't exist yet (*coming later*).
+
+Rounds 5 and 10 are boss rounds; until bosses arrive (*coming later*) they bring an elite escort instead.
+
+## Wave modifiers
+
+From round 5, each round rolls one or more modifiers (the "Modifiers" column above). The HUD lists them. Each one
+punishes a particular defense, so mix your classes.
+
+| Modifier | Effect | Beats |
+| --- | --- | --- |
+| **Armored** | +50% armor | Pure physical damage |
+| **Swift** | +30% speed | Slow or short-range defenses |
+| **Warded** | Take half damage from magic | Mages |
+| **Regenerating** | Heal over time | Low damage per second |
+| **Sappers** | A quarter of the monsters go for your units and walls first | Wall-only defenses |
+| **Splitting** | Each monster spawns 2 Silverfish when it dies | Single-target damage |
+
+## Rewards
+
+Every player in the Heart's dimension gets a loot roll when a round is cleared. The loot gets better at round 6, 11
+and 21 (tiers 1–4).
