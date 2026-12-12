@@ -2,6 +2,10 @@
   "replace": false,
   "values": [
     "tdcore:core",
-    "tdcore:spawn_portal"
+    "tdcore:spawn_portal",
+    {
+      "id": "tdcore:turret",
+      "required": false
+    }
   ]
 }

@@ -74,5 +74,11 @@
   "message.tdcore.barracks_no_beds": "Nenhuma cama a até %s blocos: cada cama abriga uma unidade",
   "message.tdcore.baton_selected": "%s selecionado: clique com o botão direito num bloco para definir seu posto",
   "message.tdcore.baton_no_unit": "Selecione uma unidade primeiro (clique nela com o botão direito)",
-  "message.tdcore.baton_post_set": "%s agora guarda %s %s %s"
+  "message.tdcore.baton_post_set": "%s agora guarda %s %s %s",
+  "block.tdcore.turret": "Torreta",
+  "unit.tdcore.engineer": "Engenheiro",
+  "unit.resource.tdcore.rotational_charge": "Carga",
+  "message.tdcore.turret_status": "Torreta: %s RPM, %s pepitas, %s",
+  "message.tdcore.turret_manned": "operada",
+  "message.tdcore.turret_unmanned": "nenhum Engenheiro a até 3 blocos"
 }

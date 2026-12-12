@@ -1,8 +1,8 @@
 # Tower Defense Core (`tdcore`)
 
-Custom mod for the tower defense modpack. Minecraft **1.21.1**, **NeoForge 21.1.256**, Java 21.
+Custom mod for the tower defense modpack. Minecraft **1.21.1**, **NeoForge 21.1.268**, Java 21.
 
-This covers **Milestone 1: Foundation** and **Milestone 2: Waves** from the design doc.
+This covers **Milestone 1: Foundation**, **Milestone 2: Waves** and **Milestone 3: Classes and compat** from the design doc.
 
 **Milestone 1**
 
@@ -34,6 +34,24 @@ This covers **Milestone 1: Foundation** and **Milestone 2: Waves** from the desi
 - **HUD** (top left): round, countdown or monsters left, modifiers and Core HP, synced from the server.
 - **`/td`** commands: `status` for everyone. For ops: `start`, `round <n>`, `prep <seconds>`, `killwave`, `reset`.
 
+**Milestone 3**
+
+- **Classes are data**: `data/<ns>/td_classes/*.json` (see below). Shipped: Recruit, Militia, Archer, Cleric,
+  plus Apprentice Mage (needs Ars Nouveau) and Engineer (needs Create). A class whose `requires_mod` is missing is skipped.
+- **Compat API** (`api/TdApi`): registries for stat types, unit resources, attacks and training requirements. A
+  compat module registers into them; it loads only if its mod is installed.
+- **One resource per class**: mana (Mage), arrows and healing potions (Archer and Cleric, refilled from chests
+  within 3 blocks of the post), rotational charge (Engineer). Shown on right-click.
+- **Barracks Board**: every bed within 8 blocks houses one unit. A new unit is a **Recruit**; use a class's training
+  item on it near a board with a free bed (bow for Archer, brewing stand for Cleric, iron sword for Militia, novice spell
+  book for Mage, wrench for Engineer) and it trains there, then guards where it stood.
+- **Commander's Baton**: use it on a unit to select it, then on a block to move that unit's post.
+- **Ars Nouveau**: the Mage casts a real Ars spell (projectile, harm, amplify) with itself as the caster; Ars takes the
+  cost from the unit's own mana, so a mage with no mana can't cast.
+- **Create**: the **Turret**, a kinetic block driven by a shaft from below (4 stress units per RPM). An Engineer posted
+  within 3 blocks mans it; it fires nuggets from its inventory (load by hand or hopper) at monsters within 16 blocks.
+  Fire rate grows with RPM and the Engineer's `work_speed`; each shot spends 1 charge, refilled by the spinning Turret.
+
 ## Run it
 
 ```bash
@@ -54,7 +72,9 @@ and fails with `release version 21 not supported` on a JRE.
 2. Walk at least 24 blocks away and place a **Spawn Portal**.
 3. Hold the **Path Marker**, use it on the Portal, then on the ground along the route you want. Keep waypoints
    under 32 blocks apart. Sneak + use in the air removes the last one.
-4. Place some **Militia** along the lane and near the Heart, then `/gamemode survival`.
+4. Place a **Barracks Board** with a few beds around it, spawn **Recruits** with the unit egg, and use training items on
+   them (iron sword for Militia, bow for Archer...). Once trained, move them to the lane with the **Commander's Baton**.
+   Then `/gamemode survival`.
 5. Sneak + use the Heart (or `/td start`) to begin. `/td prep 30` shortens a later Preparation.
 
 ## Wave JSON
@@ -75,6 +95,28 @@ and fails with `release version 21 not supported` on a JRE.
 starting after `delay_ticks` (default 0). A template uses `"template_tier": 1..4` instead of `rounds`.
 Look-up order for round r: its own file, then the template for its tier, then a built-in 6-zombie wave.
 
+## Class JSON
+
+```json
+{
+  "requires_mod": "ars_nouveau",
+  "training": { "item": "ars_nouveau:novice_spell_book", "coins": 120, "ticks": 2400 },
+  "resource": { "type": "tdcore:mana", "max": 100, "regen": 2.0 },
+  "attack": { "type": "tdcore:ars_spell", "spell": ["projectile", "harm", "amplify"], "cooldown_ticks": 30 },
+  "base_stats": {
+    "max_health": 20, "armor": 2, "damage": 1, "range": 16, "spell_power": 0,
+    "movement_speed": 0.3, "health_regen": 0.2
+  },
+  "per_level": { "max_health": 1, "max_mana": 8, "spell_power": 0.03 },
+  "equipment": { "mainhand": "ars_nouveau:novice_spell_book" },
+  "promotes_to": [ { "class": "tdcore:arcanist", "level": 10 } ]
+}
+```
+
+Attacks: `tdcore:melee`, `tdcore:arrow`, `tdcore:healing_potion`, `tdcore:ars_spell`. Resources: `tdcore:mana`,
+`tdcore:arrows`, `tdcore:healing_potions`, `tdcore:rotational_charge`. A bare stat name is a `tdcore` stat; regen
+is per second. `promotes_to` is read but promotions aren't implemented yet.
+
 ## Config
 
 `world/serverconfig/tdcore-server.toml`, created on first start. It holds every number above, plus
@@ -84,8 +126,12 @@ Look-up order for round r: its own file, then the template for its tier, then a 
 ## Tests
 
 ```bash
-./gradlew runGameTestServer   # headless; exits non-zero if any test fails
+./gradlew runGameTestServer             # headless; exits non-zero if any test fails
+./gradlew runGameTestServer -PnoCompat   # same, without Ars Nouveau and Create
 ```
+
+Dev and test runs include Ars Nouveau, Create, Curios and GeckoLib. In the jar they're optional dependencies.
+Without them, the compat tests pass as skipped.
 
 The game tests live in `src/test` and never ship in the jar. Each runs alone in an empty arena
 (`data/tdcore/structure/arena.nbt` 21×6×21, `arena_large.nbt` 31×8×31) and builds its own floor.
@@ -106,6 +152,15 @@ The game tests live in `src/test` and never ship in the jar. Each runs alone in 
 | `defeatrestartsroundwhenconfigured` | RESTART_ROUND: the Core comes back at half HP and the lost round is next |
 | `directorsurvivessaveandload` | A mid-round save keeps state, round, queue, live mobs, modifiers, lanes and the Core |
 | `hudpayloadroundtrip` | The HUD packet encodes and decodes unchanged |
+| `magecastsarsspellfromitsownmana` | **M3 gate**: a mage with mana for one cast hits a zombie with a real Ars spell and ends at 0 mana |
+| `magewithoutmanadoesnotcast` | No mana, no spell |
+| `archershootsarrowsfromitssupplychest` | An Archer with an empty quiver takes arrows from a chest near its post and shoots |
+| `clerichealsahurtunit` | A Cleric hits a hurt Militia with one healing potion |
+| `recruittrainsintoarcheratbarracks` | Bow on a Recruit at a one-bed Barracks: it trains into an Archer living there, and a second Recruit is refused |
+| `engineermansacreateturret` | A creative motor spins a Turret, a posted Engineer mans it, it fires a nugget into a zombie |
+| `unmannedturretdoesnotfire` | No Engineer, no shots |
+| `batonmovesaunitspost` | Baton: select a unit, click a block, the post moves |
+| `classesloadfromjson` | Shipped classes load, a class for a missing mod is skipped, JSON stats apply, class and ammo survive a save |
 
 ## Layout
 
@@ -115,8 +170,12 @@ dev.jvthecoder.tdcore
  ├─ config/           TdConfig (server config)
  ├─ registry/         blocks, items, data components, block entities, entities, creative tab
  ├─ core/             CoreBlock, CoreBlockEntity
+ ├─ api/              TdApi registries; UnitResource, UnitAttack, TrainingRequirement
  ├─ stat/             StatType, StatModifier, StatSheet
- ├─ unit/             UnitEntity, UnitClass, UnitClasses, goal/
+ ├─ unit/             UnitEntity, UnitClass, UnitClasses, CommandBatonItem, UnitEvents,
+ │                    attack/, resource/, goal/
+ ├─ barracks/         BarracksBlock, Training
+ ├─ compat/           Compat; arsnouveau/ (ArsSpellAttack, UnitSpellCaster), create/ (Turret, charge)
  ├─ wave/             WaveDirector, WaveDefinition(s), WaveMobs, WaveModifier, SpawnPortalBlock,
  │                    PathMarkerItem, WaveEvents, TdCommands, goal/FollowLaneGoal
  ├─ net/              WaveHudPayload, TdNetwork
@@ -130,8 +189,10 @@ dev.jvthecoder.tdcore
 - Coins don't exist yet (milestone 4): round rewards only announce their coin amount, and the Start button pays no bonus.
 - Splitting spawns 2 silverfish per death, which can triple a wave (round 9: 59 mobs becomes 177). Tune in playtests.
 - The HUD and lane particles are compiled and their packet is tested, but they have only been seen in-game if you ran the client.
-- Unit classes are in Java (`UnitClasses`); milestone 3 moves them to data pack JSON.
-- `StatType` is an enum; milestone 3 turns it into a registry for compat modules.
-- The post is the spawn position; Tower blocks come in milestone 3.
+- Training costs no coins yet (milestone 4): it consumes the item and only announces the coin price.
+- Promotions (Marksman, Arcanist) are named in the JSON but not implemented.
+- The Turret is a plain cube with Create casing textures and no turning model, and shoots arrows that look like arrows.
+- Units are placed with the spawn egg as Recruits (or as their class in tests); there's no Recruit recruitment
+  economy yet.
 - Units look like weaponsmith villagers and don't show their held sword.
 - Core and Portal use vanilla textures (crying obsidian, respawn anchor) as placeholders.

@@ -74,5 +74,11 @@
   "message.tdcore.barracks_no_beds": "No beds within %s blocks: each bed houses one unit",
   "message.tdcore.baton_selected": "%s selected: right-click a block to set its post",
   "message.tdcore.baton_no_unit": "Select a unit first (right-click it)",
-  "message.tdcore.baton_post_set": "%s now guards %s %s %s"
+  "message.tdcore.baton_post_set": "%s now guards %s %s %s",
+  "block.tdcore.turret": "Turret",
+  "unit.tdcore.engineer": "Engineer",
+  "unit.resource.tdcore.rotational_charge": "Charge",
+  "message.tdcore.turret_status": "Turret: %s RPM, %s nuggets, %s",
+  "message.tdcore.turret_manned": "manned",
+  "message.tdcore.turret_unmanned": "no Engineer posted within 3 blocks"
 }

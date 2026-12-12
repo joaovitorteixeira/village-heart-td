@@ -167,6 +167,30 @@ public final class MilestoneThreeGameTests {
         });
     }
 
+    /**
+     * Create: a creative motor spins a Turret from below; an Engineer posted next to it mans it and the
+     * Turret fires iron nuggets at a zombie, paid from the Engineer's rotational charge.
+     */
+    @GameTest(template = TestArenas.ARENA, timeoutTicks = 300, batch = "m3_turret")
+    public static void engineerMansACreateTurret(GameTestHelper helper) {
+        if (!ModList.get().isLoaded(Compat.CREATE)) {
+            TdCore.LOGGER.info("Create not loaded: skipping the Turret test");
+            helper.succeed();
+            return;
+        }
+        CreateTurretTests.mannedTurretFires(helper);
+    }
+
+    /** A Turret with no Engineer posted nearby doesn't fire, even while spinning. */
+    @GameTest(template = TestArenas.ARENA, timeoutTicks = 120, batch = "m3_turret_unmanned")
+    public static void unmannedTurretDoesNotFire(GameTestHelper helper) {
+        if (!ModList.get().isLoaded(Compat.CREATE)) {
+            helper.succeed();
+            return;
+        }
+        CreateTurretTests.unmannedTurretHolds(helper);
+    }
+
     /** The Commander's Baton selects a unit with a click and moves its post with a click on a block. */
     @GameTest(template = TestArenas.ARENA, timeoutTicks = 100, batch = "m3_baton")
     public static void batonMovesAUnitsPost(GameTestHelper helper) {
@@ -194,6 +218,8 @@ public final class MilestoneThreeGameTests {
             helper.assertTrue(UnitClasses.get(TdCore.id(name)) != null, "Class " + name + " did not load");
         }
         boolean ars = ModList.get().isLoaded(Compat.ARS_NOUVEAU);
+        boolean create = ModList.get().isLoaded(Compat.CREATE);
+        helper.assertTrue((UnitClasses.get(TdCore.id("engineer")) != null) == create, "Engineer loaded without Create, or missing with it");
         helper.assertTrue((UnitClasses.get(MAGE) != null) == ars, "Apprentice Mage loaded: " + (UnitClasses.get(MAGE) != null) + ", Ars: " + ars);
         helper.assertTrue(UnitClasses.get(TdCore.id("needs_missing_mod")) == null, "A class for a missing mod loaded");
 

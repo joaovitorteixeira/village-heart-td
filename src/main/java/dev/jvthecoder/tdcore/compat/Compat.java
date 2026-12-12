@@ -2,6 +2,7 @@ package dev.jvthecoder.tdcore.compat;
 
 import dev.jvthecoder.tdcore.TdCore;
 import dev.jvthecoder.tdcore.compat.arsnouveau.ArsNouveauCompat;
+import dev.jvthecoder.tdcore.compat.create.CreateCompat;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
 
@@ -20,6 +21,10 @@ public final class Compat {
         if (ModList.get().isLoaded(ARS_NOUVEAU)) {
             ArsNouveauCompat.register(modBus);
             TdCore.LOGGER.info("Ars Nouveau compat loaded");
+        }
+        if (ModList.get().isLoaded(CREATE)) {
+            CreateCompat.register(modBus);
+            TdCore.LOGGER.info("Create compat loaded");
         }
     }
 }
