@@ -1,27 +1,96 @@
 package dev.jvthecoder.tdcore.unit;
 
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.jvthecoder.tdcore.TdCore;
+import dev.jvthecoder.tdcore.api.TrainingRequirement;
+import dev.jvthecoder.tdcore.api.UnitAttack;
+import dev.jvthecoder.tdcore.api.UnitResource;
 import dev.jvthecoder.tdcore.stat.StatType;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.Item;
 
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.function.Supplier;
+import java.util.Optional;
 
 /**
- * A unit class: its base stats, the bonus it gets per level, and the weapon it starts with.
- * Milestone 3 loads these from data pack JSON; for now they are defined in {@link UnitClasses}.
+ * A unit class, loaded from {@code data/<namespace>/td_classes/<name>.json}. The file name is the id.
+ *
+ * <pre>{@code
+ * {
+ *   "requires_mod": "ars_nouveau",                       // optional: skipped (with a log line) when missing
+ *   "training": { "item": "minecraft:bow", "coins": 30, "ticks": 600, "requirements": [ ... ] },
+ *   "resource": { "type": "tdcore:arrows", "max": 32, "regen": 0.2 },
+ *   "attack": { "type": "tdcore:arrow" },
+ *   "base_stats": { "max_health": 18, "damage": 4, "range": 16 },
+ *   "per_level": { "damage": 0.4 },
+ *   "equipment": { "mainhand": "minecraft:bow" },
+ *   "promotes_to": [ { "class": "tdcore:marksman", "level": 5 } ]
+ * }
+ * }</pre>
  */
 public record UnitClass(
         ResourceLocation id,
+        Optional<String> requiresMod,
+        Optional<Training> training,
+        Optional<UnitResource.Spec> resource,
+        UnitAttack attack,
         Map<StatType, Double> baseStats,
         Map<StatType, Double> perLevel,
-        Supplier<ItemStack> startingWeapon) {
+        Map<EquipmentSlot, Item> equipment,
+        List<Promotion> promotesTo) {
 
-    public double statAtLevel(StatType type, int level) {
-        return baseStats.getOrDefault(type, 0.0) + perLevel.getOrDefault(type, 0.0) * (level - 1);
+    private static final ResourceLocation UNNAMED = TdCore.id("unnamed");
+    private static final Codec<Map<StatType, Double>> STATS = Codec.unboundedMap(StatType.CODEC, Codec.DOUBLE);
+
+    public static final Codec<UnitClass> CODEC = RecordCodecBuilder.create(i -> i.group(
+            Codec.STRING.optionalFieldOf("requires_mod").forGetter(UnitClass::requiresMod),
+            Training.CODEC.optionalFieldOf("training").forGetter(UnitClass::training),
+            UnitResource.Spec.CODEC.optionalFieldOf("resource").forGetter(UnitClass::resource),
+            UnitAttack.CODEC.fieldOf("attack").forGetter(UnitClass::attack),
+            STATS.optionalFieldOf("base_stats", Map.of()).forGetter(UnitClass::baseStats),
+            STATS.optionalFieldOf("per_level", Map.of()).forGetter(UnitClass::perLevel),
+            Codec.unboundedMap(EquipmentSlot.CODEC, BuiltInRegistries.ITEM.byNameCodec())
+                    .optionalFieldOf("equipment", Map.of()).forGetter(UnitClass::equipment),
+            Promotion.CODEC.listOf().optionalFieldOf("promotes_to", List.of()).forGetter(UnitClass::promotesTo)
+    ).apply(i, (mod, training, resource, attack, base, perLevel, equipment, promotes) ->
+            new UnitClass(UNNAMED, mod, training, resource, attack, base, perLevel, equipment, promotes)));
+
+    public UnitClass withId(ResourceLocation newId) {
+        return new UnitClass(newId, requiresMod, training, resource, attack, baseStats, perLevel, equipment, promotesTo);
+    }
+
+    /** Every base stat at this level: the class values, the per-level bonus, and what the resource adds. */
+    public Map<StatType, Double> statsAtLevel(int level) {
+        Map<StatType, Double> stats = new HashMap<>(baseStats);
+        perLevel.forEach((type, bonus) -> stats.merge(type, bonus * (level - 1), Double::sum));
+        resource.ifPresent(spec -> spec.type().addBaseStats(spec, stats));
+        return stats;
     }
 
     public String translationKey() {
         return "unit." + id.getNamespace() + "." + id.getPath();
+    }
+
+    /** Turning a Recruit into this class at a Barracks. Coins are announced until coins exist (milestone 4). */
+    public record Training(Item item, int coins, int ticks, List<TrainingRequirement> requirements) {
+        public static final Codec<Training> CODEC = RecordCodecBuilder.create(i -> i.group(
+                BuiltInRegistries.ITEM.byNameCodec().fieldOf("item").forGetter(Training::item),
+                Codec.intRange(0, 1_000_000).optionalFieldOf("coins", 0).forGetter(Training::coins),
+                Codec.intRange(1, 72_000).optionalFieldOf("ticks", 600).forGetter(Training::ticks),
+                TrainingRequirement.CODEC.listOf().optionalFieldOf("requirements", List.of()).forGetter(Training::requirements)
+        ).apply(i, Training::new));
+    }
+
+    /** An advanced class this one can become at a level. Loaded now; promoting comes later. */
+    public record Promotion(ResourceLocation unitClass, int level) {
+        public static final Codec<Promotion> CODEC = RecordCodecBuilder.create(i -> i.group(
+                ResourceLocation.CODEC.fieldOf("class").forGetter(Promotion::unitClass),
+                Codec.intRange(1, 100).fieldOf("level").forGetter(Promotion::level)
+        ).apply(i, Promotion::new));
     }
 }

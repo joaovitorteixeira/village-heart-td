@@ -1,0 +1,5 @@
+{
+  "variants": {
+    "": { "model": "tdcore:block/barracks_board" }
+  }
+}

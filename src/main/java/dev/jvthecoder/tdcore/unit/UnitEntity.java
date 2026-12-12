@@ -1,18 +1,26 @@
 package dev.jvthecoder.tdcore.unit;
 
+import dev.jvthecoder.tdcore.api.UnitAttack;
+import dev.jvthecoder.tdcore.api.UnitResource;
+import dev.jvthecoder.tdcore.barracks.Training;
 import dev.jvthecoder.tdcore.stat.StatSheet;
 import dev.jvthecoder.tdcore.stat.StatType;
 import dev.jvthecoder.tdcore.unit.goal.ReturnToPostGoal;
+import dev.jvthecoder.tdcore.unit.goal.TrainAtBarracksGoal;
 import dev.jvthecoder.tdcore.unit.goal.UnitMeleeAttackGoal;
+import dev.jvthecoder.tdcore.unit.goal.UnitRangedAttackGoal;
+import dev.jvthecoder.tdcore.unit.goal.UnitSupportGoal;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
@@ -30,36 +38,48 @@ import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
+import java.util.Map;
 
 /**
- * A villager unit: the pack's "tower". It owns a {@link StatSheet}, a class, a level and a post.
- * The stat sheet is the source of truth; its final values are pushed into vanilla attributes so
- * vanilla combat, movement and armor just work.
+ * A villager unit: the pack's "tower". It has a class (from data pack JSON), a level, a post, a stat
+ * sheet and the pool of its class resource (mana, arrows, potions). The stat sheet is the source of
+ * truth; its final values are pushed into vanilla attributes so vanilla combat, movement and armor just
+ * work. A new unit is a Recruit; a Barracks trains it into a class.
  */
 public class UnitEntity extends PathfinderMob {
-    private static final int MAX_LEVEL = 10;
+    public static final int MAX_LEVEL = 10;
     private static final int XP_PER_KILL = 10;
     /** How far past its guard range a unit keeps chasing before it gives up. */
     private static final double LEASH_MARGIN = 4.0;
 
     private final StatSheet stats = new StatSheet();
-    private UnitClass unitClass = UnitClasses.MILITIA;
+    private ResourceLocation classId = UnitClasses.RECRUIT_ID;
+    private UnitClass unitClass = UnitClasses.getOrRecruit(UnitClasses.RECRUIT_ID);
+    private int classGeneration = -1;
     private int unitLevel = 1;
     private int xp = 0;
     @Nullable
     private BlockPos post;
+    /** The Barracks this unit lives at (takes one of its beds). */
+    @Nullable
+    private BlockPos home;
+    @Nullable
+    private Training training;
+    private double resource = 0;
+    private int attackCooldown = 0;
     private int appliedStatsVersion = -1;
-    private int regenTicker = 0;
+    private int secondTicker = 0;
 
     public UnitEntity(EntityType<? extends UnitEntity> type, Level level) {
         super(type, level);
         setPersistenceRequired();
-        applyClass(UnitClasses.MILITIA, true);
+        applyClass(UnitClasses.getOrRecruit(UnitClasses.RECRUIT_ID), true);
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -73,16 +93,22 @@ public class UnitEntity extends PathfinderMob {
 
     @Override
     protected void registerGoals() {
+        // Goals are fixed per entity; each combat goal checks the current class's attack role, so a
+        // unit that trains into a new class switches behaviour without rebuilding its goals.
         goalSelector.addGoal(0, new FloatGoal(this));
-        goalSelector.addGoal(1, new UnitMeleeAttackGoal(this, 1.1, true));
-        goalSelector.addGoal(2, new ReturnToPostGoal(this, 1.0));
-        goalSelector.addGoal(3, new LookAtPlayerGoal(this, Player.class, 8.0F));
-        goalSelector.addGoal(4, new RandomLookAroundGoal(this));
+        goalSelector.addGoal(1, new TrainAtBarracksGoal(this));
+        goalSelector.addGoal(2, new UnitMeleeAttackGoal(this, 1.1, true));
+        goalSelector.addGoal(2, new UnitRangedAttackGoal(this));
+        goalSelector.addGoal(2, new UnitSupportGoal(this));
+        goalSelector.addGoal(3, new ReturnToPostGoal(this, 1.0));
+        goalSelector.addGoal(4, new LookAtPlayerGoal(this, Player.class, 8.0F));
+        goalSelector.addGoal(5, new RandomLookAroundGoal(this));
 
         // Fight back when hurt (never against other units or players), and call nearby units to help.
         targetSelector.addGoal(1, new HurtByTargetGoal(this, UnitEntity.class, Player.class).setAlertOthers());
-        // Attack monsters, but only those inside the guard area around the post.
-        targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Monster.class, 10, true, false, this::isInGuardArea));
+        // Attack monsters inside the guard area around the post. Support classes never pick targets.
+        targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Monster.class, 10, true, false,
+                target -> getAttack().role() != UnitAttack.Role.SUPPORT && isInGuardArea(target)));
     }
 
     // ---- Class, level and stats -------------------------------------------------------------
@@ -90,21 +116,51 @@ public class UnitEntity extends PathfinderMob {
     /**
      * Sets the class and rebuilds base stats for the current level.
      *
-     * @param freshSpawn true when the unit is new: gives the starting weapon and full health.
+     * @param freshSpawn true when the unit is new or just trained: gives the class equipment, full
+     *                   health and a full resource pool.
      */
     public void applyClass(UnitClass newClass, boolean freshSpawn) {
         this.unitClass = newClass;
+        this.classId = newClass.id();
+        this.classGeneration = UnitClasses.generation();
         refreshBaseStats();
         if (freshSpawn && !level().isClientSide()) {
-            setItemSlot(EquipmentSlot.MAINHAND, newClass.startingWeapon().get());
+            for (EquipmentSlot slot : EquipmentSlot.values()) {
+                if (slot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR || slot.getType() == EquipmentSlot.Type.HAND) {
+                    var item = newClass.equipment().get(slot);
+                    setItemSlot(slot, item != null ? new ItemStack(item) : ItemStack.EMPTY);
+                    setDropChance(slot, 0.0F);
+                }
+            }
         }
         applyStatsToAttributes(freshSpawn);
+        resource = freshSpawn ? getResourceCapacity() : Math.min(resource, getResourceCapacity());
+    }
+
+    /** The class, looked up again after a /reload so data pack edits apply to living units. */
+    public UnitClass getUnitClass() {
+        if (classGeneration != UnitClasses.generation() && !level().isClientSide()) {
+            UnitClass reloaded = UnitClasses.getOrRecruit(classId);
+            classGeneration = UnitClasses.generation();
+            if (reloaded != unitClass) {
+                unitClass = reloaded; // classId stays, so a class whose mod comes back is restored
+                refreshBaseStats();
+            }
+        }
+        return unitClass;
+    }
+
+    public UnitAttack getAttack() {
+        return getUnitClass().attack();
+    }
+
+    public boolean isRecruit() {
+        return getUnitClass().id().equals(UnitClasses.RECRUIT_ID);
     }
 
     private void refreshBaseStats() {
-        for (StatType type : StatType.values()) {
-            stats.setBase(type, unitClass.statAtLevel(type, unitLevel));
-        }
+        Map<StatType, Double> base = unitClass.statsAtLevel(unitLevel);
+        stats.setAllBase(base);
     }
 
     private void applyStatsToAttributes(boolean fillHealth) {
@@ -153,7 +209,66 @@ public class UnitEntity extends PathfinderMob {
         return 20 + 10 * unitLevel;
     }
 
-    // ---- Post and guard area ----------------------------------------------------------------
+    // ---- Resource pool ------------------------------------------------------------------------
+
+    public double getResourceAmount() {
+        return resource;
+    }
+
+    public double getResourceCapacity() {
+        UnitClass current = getUnitClass();
+        return current.resource().map(spec -> spec.type().capacity(this, spec)).orElse(0.0);
+    }
+
+    public void setResourceAmount(double amount) {
+        resource = Mth.clamp(amount, 0.0, getResourceCapacity());
+    }
+
+    /** Takes {@code amount} from the pool if it holds that much. */
+    public boolean trySpendResource(double amount) {
+        if (resource + 1e-9 < amount) {
+            return false;
+        }
+        resource = Math.max(0.0, resource - amount);
+        return true;
+    }
+
+    private void refillResource() {
+        UnitClass current = getUnitClass();
+        if (current.resource().isPresent()) {
+            UnitResource.Spec spec = current.resource().get();
+            double capacity = spec.type().capacity(this, spec);
+            if (resource < capacity) {
+                resource = Mth.clamp(spec.type().refill(this, spec, resource), 0.0, capacity);
+            }
+        }
+    }
+
+    // ---- Attacks ------------------------------------------------------------------------------
+
+    public boolean isAttackReady() {
+        return attackCooldown <= 0;
+    }
+
+    public void startAttackCooldown() {
+        attackCooldown = getAttack().cooldownTicks(this);
+    }
+
+    /** Turns body, head and aim exactly toward the target, for attacks that fire along the facing (Ars spells). */
+    public void faceTarget(LivingEntity target) {
+        double dx = target.getX() - getX();
+        double dy = target.getEyeY() - getEyeY();
+        double dz = target.getZ() - getZ();
+        double horizontal = Math.sqrt(dx * dx + dz * dz);
+        float yaw = (float) (Mth.atan2(dz, dx) * Mth.RAD_TO_DEG) - 90.0F;
+        float pitch = (float) -(Mth.atan2(dy, horizontal) * Mth.RAD_TO_DEG);
+        setYRot(yaw);
+        setXRot(pitch);
+        yHeadRot = yaw;
+        yBodyRot = yaw;
+    }
+
+    // ---- Post, home and guard area ----------------------------------------------------------
 
     @Nullable
     public BlockPos getPost() {
@@ -164,12 +279,56 @@ public class UnitEntity extends PathfinderMob {
         this.post = post;
     }
 
-    private boolean isInGuardArea(LivingEntity target) {
+    @Nullable
+    public BlockPos getHome() {
+        return home;
+    }
+
+    public void setHome(@Nullable BlockPos home) {
+        this.home = home;
+    }
+
+    public boolean isInGuardArea(LivingEntity target) {
         if (post == null) {
             return true;
         }
         double range = stats.get(StatType.RANGE);
         return target.distanceToSqr(Vec3.atCenterOf(post)) <= range * range;
+    }
+
+    // ---- Training -----------------------------------------------------------------------------
+
+    @Nullable
+    public Training getTraining() {
+        return training;
+    }
+
+    public boolean isTraining() {
+        return training != null;
+    }
+
+    public void startTraining(Training training) {
+        this.training = training;
+        setTarget(null);
+    }
+
+    /** Called by the training goal once the training time has passed at the Barracks. */
+    public void finishTraining() {
+        if (training == null) {
+            return;
+        }
+        UnitClass trained = UnitClasses.get(training.unitClass());
+        BlockPos barracks = training.barracks();
+        training = null;
+        if (trained == null) {
+            return; // the class was removed by a /reload during training
+        }
+        unitLevel = 1;
+        xp = 0;
+        applyClass(trained, true);
+        home = barracks;
+        post = blockPosition();
+        playSound(SoundEvents.VILLAGER_CELEBRATE, 1.0F, 1.0F);
     }
 
     // ---- Ticking ----------------------------------------------------------------------------
@@ -180,19 +339,23 @@ public class UnitEntity extends PathfinderMob {
         if (level().isClientSide()) {
             return;
         }
+        getUnitClass(); // picks up a /reload
         if (post == null) {
-            // Until milestone 3 adds Tower blocks, a unit guards the spot where it was spawned.
             post = blockPosition();
         }
         if (appliedStatsVersion != stats.version()) {
             applyStatsToAttributes(false);
         }
-        if (++regenTicker >= 20) {
-            regenTicker = 0;
+        if (attackCooldown > 0) {
+            attackCooldown--;
+        }
+        if (++secondTicker >= 20) {
+            secondTicker = 0;
             double regen = stats.get(StatType.HEALTH_REGEN);
             if (regen > 0 && getHealth() < getMaxHealth()) {
                 heal((float) regen);
             }
+            refillResource();
         }
     }
 
@@ -200,11 +363,13 @@ public class UnitEntity extends PathfinderMob {
     protected void customServerAiStep() {
         super.customServerAiStep();
         LivingEntity target = getTarget();
-        if (target != null && post != null) {
+        if (target != null && (post != null && !isTraining())) {
             double leash = stats.get(StatType.RANGE) + LEASH_MARGIN;
             if (target.distanceToSqr(Vec3.atCenterOf(post)) > leash * leash) {
                 setTarget(null);
             }
+        } else if (target != null && isTraining()) {
+            setTarget(null);
         }
     }
 
@@ -223,24 +388,53 @@ public class UnitEntity extends PathfinderMob {
 
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
-        if (hand != InteractionHand.MAIN_HAND || !player.getItemInHand(hand).isEmpty()) {
+        if (hand != InteractionHand.MAIN_HAND) {
             return super.mobInteract(player, hand);
         }
+        ItemStack held = player.getItemInHand(hand);
+        if (!held.isEmpty()) {
+            if (UnitClasses.trainedBy(held) == null) {
+                return super.mobInteract(player, hand);
+            }
+            if (!level().isClientSide()) {
+                Training.tryStart((ServerLevel) level(), player, this, held);
+            }
+            return InteractionResult.sidedSuccess(level().isClientSide());
+        }
         if (!level().isClientSide()) {
-            player.sendSystemMessage(Component.translatable(unitClass.translationKey())
-                    .withStyle(ChatFormatting.GOLD)
-                    .append(Component.literal(String.format(Locale.ROOT, "  Level %d  (%d/%d XP)",
-                            unitLevel, xp, unitLevel >= MAX_LEVEL ? 0 : xpToNextLevel())).withStyle(ChatFormatting.GRAY)));
+            player.sendSystemMessage(statusHeader());
             player.sendSystemMessage(Component.literal(String.format(Locale.ROOT,
-                    "Health %.0f/%.0f  Armor %.1f  Damage %.1f  Attack speed %.2f/s  Guard range %.0f  Morale %.2f",
+                    "Health %.0f/%.0f  Armor %.1f  Damage %.1f  Attack speed %.2f/s  Range %.0f  Morale %.2f",
                     getHealth(), getMaxHealth(),
                     stats.get(StatType.ARMOR),
                     stats.get(StatType.DAMAGE),
                     stats.get(StatType.ATTACK_SPEED),
                     stats.get(StatType.RANGE),
                     stats.getMorale())));
+            getUnitClass().resource().ifPresent(spec -> player.sendSystemMessage(Component.translatable(
+                    "message.tdcore.unit_resource",
+                    Component.translatable(resourceKey(spec)),
+                    String.format(Locale.ROOT, "%.0f", resource),
+                    String.format(Locale.ROOT, "%.0f", getResourceCapacity())).withStyle(ChatFormatting.AQUA)));
+            if (training != null) {
+                player.sendSystemMessage(training.status().withStyle(ChatFormatting.YELLOW));
+            } else if (isRecruit()) {
+                player.sendSystemMessage(Component.translatable("message.tdcore.recruit_hint").withStyle(ChatFormatting.GRAY));
+            }
         }
         return InteractionResult.sidedSuccess(level().isClientSide());
+    }
+
+    private MutableComponent statusHeader() {
+        return Component.translatable(getUnitClass().translationKey())
+                .withStyle(ChatFormatting.GOLD)
+                .append(Component.literal(String.format(Locale.ROOT, "  Level %d  (%d/%d XP)",
+                        unitLevel, xp, unitLevel >= MAX_LEVEL ? 0 : xpToNextLevel())).withStyle(ChatFormatting.GRAY));
+    }
+
+    private static String resourceKey(UnitResource.Spec spec) {
+        ResourceLocation id = dev.jvthecoder.tdcore.api.TdApi.UNIT_RESOURCES.getKey(spec.type());
+        return id == null ? "unit.resource.unknown" : "unit.resource." + id.getNamespace() + "." + id.getPath();
     }
 
     // ---- Saving -----------------------------------------------------------------------------
@@ -249,11 +443,19 @@ public class UnitEntity extends PathfinderMob {
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         CompoundTag unit = new CompoundTag();
-        unit.putString("Class", unitClass.id().toString());
+        unit.putInt("DataVersion", 2);
+        unit.putString("Class", classId.toString());
         unit.putInt("Level", unitLevel);
         unit.putInt("Xp", xp);
         if (post != null) {
             unit.putLong("Post", post.asLong());
+        }
+        if (home != null) {
+            unit.putLong("Home", home.asLong());
+        }
+        unit.putDouble("Resource", resource);
+        if (training != null) {
+            unit.put("Training", training.save());
         }
         unit.put("Stats", stats.save());
         tag.put("TdUnit", unit);
@@ -269,19 +471,19 @@ public class UnitEntity extends PathfinderMob {
         unitLevel = Math.max(1, Math.min(MAX_LEVEL, unit.getInt("Level")));
         xp = unit.getInt("Xp");
         post = unit.contains("Post") ? BlockPos.of(unit.getLong("Post")) : null;
+        home = unit.contains("Home") ? BlockPos.of(unit.getLong("Home")) : null;
+        training = unit.contains("Training", Tag.TAG_COMPOUND) ? Training.load(unit.getCompound("Training")) : null;
         stats.load(unit.getCompound("Stats"));
-        UnitClass saved = UnitClasses.get(ResourceLocation.tryParse(unit.getString("Class")));
-        applyClass(saved != null ? saved : UnitClasses.MILITIA, false);
+        ResourceLocation savedClass = ResourceLocation.tryParse(unit.getString("Class"));
+        applyClass(UnitClasses.getOrRecruit(savedClass), false);
+        classId = savedClass != null ? savedClass : UnitClasses.RECRUIT_ID; // keep the id even if its mod is gone
+        resource = Mth.clamp(unit.getDouble("Resource"), 0.0, getResourceCapacity());
     }
 
     // ---- Accessors --------------------------------------------------------------------------
 
     public StatSheet getStats() {
         return stats;
-    }
-
-    public UnitClass getUnitClass() {
-        return unitClass;
     }
 
     public int getUnitLevel() {

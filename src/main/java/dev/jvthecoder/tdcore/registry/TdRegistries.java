@@ -1,12 +1,15 @@
 package dev.jvthecoder.tdcore.registry;
 
 import dev.jvthecoder.tdcore.TdCore;
+import dev.jvthecoder.tdcore.barracks.BarracksBlock;
 import dev.jvthecoder.tdcore.core.CoreBlock;
 import dev.jvthecoder.tdcore.core.CoreBlockEntity;
+import dev.jvthecoder.tdcore.unit.CommandBatonItem;
 import dev.jvthecoder.tdcore.unit.UnitEntity;
 import dev.jvthecoder.tdcore.wave.PathMarkerItem;
 import dev.jvthecoder.tdcore.wave.SpawnPortalBlock;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -27,6 +30,8 @@ import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
+
+import java.util.UUID;
 
 /** Every block, item, entity and tab the mod adds. */
 public final class TdRegistries {
@@ -88,6 +93,24 @@ public final class TdRegistries {
     public static final DeferredItem<DeferredSpawnEggItem> UNIT_SPAWN_EGG = ITEMS.register("unit_spawn_egg",
             () -> new DeferredSpawnEggItem(UNIT, 0x5D4037, 0x7E57C2, new Item.Properties()));
 
+    /** The unit a Commander's Baton is giving orders to. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<UUID>> SELECTED_UNIT =
+            COMPONENTS.registerComponentType("selected_unit",
+                    b -> b.persistent(UUIDUtil.CODEC).networkSynchronized(UUIDUtil.STREAM_CODEC));
+
+    public static final DeferredItem<CommandBatonItem> COMMAND_BATON = ITEMS.register("command_baton",
+            () -> new CommandBatonItem(new Item.Properties().stacksTo(1)));
+
+    // ---- Barracks ----------------------------------------------------------------------------
+
+    public static final DeferredBlock<BarracksBlock> BARRACKS = BLOCKS.register("barracks_board", () -> new BarracksBlock(
+            BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
+                    .strength(2.5F)
+                    .sound(SoundType.WOOD)));
+
+    public static final DeferredItem<BlockItem> BARRACKS_ITEM = ITEMS.registerSimpleBlockItem("barracks_board", BARRACKS);
+
     // ---- Creative tab ------------------------------------------------------------------------
 
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> MAIN_TAB = TABS.register("main",
@@ -99,6 +122,8 @@ public final class TdRegistries {
                         output.accept(SPAWN_PORTAL_ITEM.get());
                         output.accept(PATH_MARKER.get());
                         output.accept(UNIT_SPAWN_EGG.get());
+                        output.accept(BARRACKS_ITEM.get());
+                        output.accept(COMMAND_BATON.get());
                     })
                     .build());
 

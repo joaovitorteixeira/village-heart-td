@@ -8,7 +8,9 @@ import net.minecraft.util.Mth;
 
 import java.util.Collection;
 import java.util.Collections;
-import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -24,13 +26,20 @@ public final class StatSheet {
     public static final double MIN_MORALE = 0.6;
     public static final double MAX_MORALE = 1.25;
 
-    private final EnumMap<StatType, Double> base = new EnumMap<>(StatType.class);
+    private final Map<StatType, Double> base = new HashMap<>();
     private final Map<ResourceLocation, StatModifier> modifiers = new LinkedHashMap<>();
-    private final EnumMap<StatType, Double> cache = new EnumMap<>(StatType.class);
+    private final Map<StatType, Double> cache = new HashMap<>();
     private double morale = 1.0;
     private boolean cacheValid = false;
     /** Goes up on every change, so the owner knows when to push values to vanilla attributes. */
     private int version = 0;
+
+    /** Replaces every base value (on class change or level up), so stats the new class lacks drop to 0. */
+    public void setAllBase(Map<StatType, Double> values) {
+        base.clear();
+        base.putAll(values);
+        changed();
+    }
 
     public void setBase(StatType type, double value) {
         base.put(type, value);
@@ -85,13 +94,18 @@ public final class StatSheet {
     }
 
     private void recompute() {
-        EnumMap<StatType, Double> flat = new EnumMap<>(StatType.class);
-        EnumMap<StatType, Double> percent = new EnumMap<>(StatType.class);
+        Map<StatType, Double> flat = new HashMap<>();
+        Map<StatType, Double> percent = new HashMap<>();
         for (StatModifier m : modifiers.values()) {
-            EnumMap<StatType, Double> target = m.operation() == StatModifier.Operation.FLAT ? flat : percent;
+            Map<StatType, Double> target = m.operation() == StatModifier.Operation.FLAT ? flat : percent;
             target.merge(m.stat(), m.amount(), Double::sum);
         }
-        for (StatType type : StatType.values()) {
+        // Only stats with a base value or a modifier can be non-zero.
+        Set<StatType> types = new HashSet<>(base.keySet());
+        types.addAll(flat.keySet());
+        types.addAll(percent.keySet());
+        cache.clear();
+        for (StatType type : types) {
             double value = (getBase(type) + flat.getOrDefault(type, 0.0))
                     * (1.0 + percent.getOrDefault(type, 0.0))
                     * morale;

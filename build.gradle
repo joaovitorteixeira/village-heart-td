@@ -48,6 +48,39 @@ neoForge {
 
 neoForge.addModdingDependenciesTo(sourceSets.test)
 
+// Ars Nouveau and Create are optional at play time: tdcore compiles against them and only touches them
+// from compat/ when they are loaded. Dev runs and game tests load them (localRuntime), the jar never needs them.
+repositories {
+    maven { name = 'BlameJared (Ars Nouveau)'; url = 'https://maven.blamejared.com' }
+    maven { name = 'Create'; url = 'https://maven.createmod.net' }
+    maven { name = 'Curios'; url = 'https://maven.theillusivec4.top' }
+    maven { name = 'GeckoLib'; url = 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/' }
+}
+
+configurations {
+    localRuntime
+    runtimeClasspath.extendsFrom localRuntime
+    testCompileOnly.extendsFrom compileOnly
+    testRuntimeClasspath.extendsFrom localRuntime
+}
+
+dependencies {
+    compileOnly("com.hollingsworth.ars_nouveau:ars_nouveau-1.21.1:${ars_version}") { transitive = false }
+    compileOnly("software.bernie.geckolib:geckolib-neoforge-1.21.1:${geckolib_version}") { transitive = false }
+    compileOnly("top.theillusivec4.curios:curios-neoforge:${curios_version}") { transitive = false }
+    compileOnly("com.simibubi.create:create-1.21.1:${create_version}") { transitive = false }
+    compileOnly("net.createmod.ponder:ponder-neoforge:${ponder_version}") { transitive = false }
+    compileOnly("dev.engine-room.flywheel:flywheel-neoforge-api-1.21.1:${flywheel_version}") { transitive = false }
+
+    // ./gradlew runGameTestServer -PnoCompat runs without them, to check tdcore alone never crashes.
+    if (!project.hasProperty('noCompat')) {
+        localRuntime("com.hollingsworth.ars_nouveau:ars_nouveau-1.21.1:${ars_version}") { transitive = false }
+        localRuntime("software.bernie.geckolib:geckolib-neoforge-1.21.1:${geckolib_version}") { transitive = false }
+        localRuntime("top.theillusivec4.curios:curios-neoforge:${curios_version}") { transitive = false }
+        localRuntime("com.simibubi.create:create-1.21.1:${create_version}") { transitive = false }
+    }
+}
+
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.compilerArgs << '-Xlint:deprecation'

@@ -2,6 +2,8 @@ package dev.jvthecoder.tdcore;
 
 import com.mojang.logging.LogUtils;
 import dev.jvthecoder.tdcore.config.TdConfig;
+import dev.jvthecoder.tdcore.api.TdApi;
+import dev.jvthecoder.tdcore.compat.Compat;
 import dev.jvthecoder.tdcore.registry.TdRegistries;
 import dev.jvthecoder.tdcore.unit.UnitEntity;
 import net.minecraft.resources.ResourceLocation;
@@ -18,7 +20,9 @@ public final class TdCore {
     public static final Logger LOGGER = LogUtils.getLogger();
 
     public TdCore(IEventBus modBus, ModContainer container) {
+        TdApi.register(modBus);
         TdRegistries.register(modBus);
+        Compat.register(modBus);
         container.registerConfig(ModConfig.Type.SERVER, TdConfig.SPEC);
         modBus.addListener(TdCore::registerAttributes);
         LOGGER.info("Tower Defense Core loading");

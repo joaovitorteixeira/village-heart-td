@@ -1,0 +1,5 @@
+{
+  "requires_mod": "tdcore_missing_test_mod",
+  "attack": { "type": "tdcore_missing_test_mod:laser" },
+  "training": { "item": "tdcore_missing_test_mod:laser_gun" }
+}

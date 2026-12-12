@@ -1,0 +1,12 @@
+{
+  "training": { "item": "minecraft:bow", "coins": 30, "ticks": 800 },
+  "resource": { "type": "tdcore:arrows", "max": 32, "regen": 0.25 },
+  "attack": { "type": "tdcore:arrow" },
+  "base_stats": {
+    "max_health": 18, "armor": 2, "damage": 4, "attack_speed": 0.8,
+    "range": 16, "movement_speed": 0.3, "health_regen": 0.2
+  },
+  "per_level": { "max_health": 1.5, "damage": 0.4, "attack_speed": 0.03 },
+  "equipment": { "mainhand": "minecraft:bow" },
+  "promotes_to": [ { "class": "tdcore:marksman", "level": 5 } ]
+}

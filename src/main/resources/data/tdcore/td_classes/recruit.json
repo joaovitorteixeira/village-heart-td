@@ -1,0 +1,8 @@
+{
+  "attack": { "type": "tdcore:melee" },
+  "base_stats": {
+    "max_health": 16, "armor": 0, "damage": 1, "attack_speed": 1.0,
+    "range": 8, "movement_speed": 0.3, "health_regen": 0.1
+  },
+  "per_level": { "max_health": 1 }
+}

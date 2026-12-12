@@ -15,7 +15,7 @@ villager units with stats, waves, needs and economy.
 [[dependencies.tdcore]]
 modId = "neoforge"
 type = "required"
-versionRange = "[21.1,)"
+versionRange = "[21.1.268,)"
 ordering = "NONE"
 side = "BOTH"
 
@@ -24,4 +24,19 @@ modId = "minecraft"
 type = "required"
 versionRange = "[1.21.1,1.21.2)"
 ordering = "NONE"
+side = "BOTH"
+
+# Optional: compat modules load only when these are present (see compat/Compat.java).
+[[dependencies.tdcore]]
+modId = "ars_nouveau"
+type = "optional"
+versionRange = "[5.14,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.tdcore]]
+modId = "create"
+type = "optional"
+versionRange = "[6.0,)"
+ordering = "AFTER"
 side = "BOTH"

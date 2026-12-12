@@ -20,7 +20,7 @@ public record StatModifier(ResourceLocation id, StatType stat, Operation operati
     public CompoundTag save() {
         CompoundTag tag = new CompoundTag();
         tag.putString("Id", id.toString());
-        tag.putString("Stat", stat.id());
+        tag.putString("Stat", stat.id().toString());
         tag.putString("Op", operation.name());
         tag.putDouble("Amount", amount);
         return tag;

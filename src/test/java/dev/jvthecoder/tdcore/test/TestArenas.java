@@ -1,9 +1,14 @@
 package dev.jvthecoder.tdcore.test;
 
 import dev.jvthecoder.tdcore.config.TdConfig;
+import dev.jvthecoder.tdcore.registry.TdRegistries;
+import dev.jvthecoder.tdcore.unit.UnitClass;
+import dev.jvthecoder.tdcore.unit.UnitClasses;
+import dev.jvthecoder.tdcore.unit.UnitEntity;
 import dev.jvthecoder.tdcore.wave.WaveDirector;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
@@ -47,6 +52,17 @@ final class TestArenas {
                 helper.setBlock(size - 1, y, i, block);
             }
         }
+    }
+
+    /** Spawns a unit and gives it a class from the loaded JSON, as if it had just finished training. */
+    static UnitEntity spawnUnit(GameTestHelper helper, ResourceLocation classId, BlockPos pos) {
+        UnitClass unitClass = UnitClasses.get(classId);
+        if (unitClass == null) {
+            throw new IllegalStateException("Unit class " + classId + " is not loaded");
+        }
+        UnitEntity unit = helper.spawn(TdRegistries.UNIT.get(), pos);
+        unit.applyClass(unitClass, true);
+        return unit;
     }
 
     /**

@@ -1,0 +1,108 @@
+package dev.jvthecoder.tdcore.compat.arsnouveau;
+
+import com.hollingsworth.arsnouveau.api.registry.GlyphRegistry;
+import com.hollingsworth.arsnouveau.api.spell.AbstractSpellPart;
+import com.hollingsworth.arsnouveau.api.spell.Spell;
+import com.hollingsworth.arsnouveau.api.spell.SpellContext;
+import com.hollingsworth.arsnouveau.api.spell.SpellResolver;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.jvthecoder.tdcore.TdCore;
+import dev.jvthecoder.tdcore.api.UnitAttack;
+import dev.jvthecoder.tdcore.unit.UnitEntity;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * {@code tdcore:ars_spell}: casts a fixed Ars Nouveau spell at the target.
+ *
+ * <pre>{@code "attack": { "type": "tdcore:ars_spell", "spell": ["projectile", "harm", "amplify"], "cooldown_ticks": 30 }}</pre>
+ *
+ * A glyph is a full id ({@code "ars_nouveau:glyph_harm"}) or a short name, which means
+ * {@code ars_nouveau:glyph_<name>}. The unit faces the target, the spell is resolved through Ars'
+ * normal resolver with the unit as caster, and Ars charges the spell's cost to the unit's mana.
+ */
+public final class ArsSpellAttack implements UnitAttack {
+    public static final MapCodec<ArsSpellAttack> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+            Codec.STRING.listOf().fieldOf("spell").forGetter(a -> a.glyphNames),
+            Codec.intRange(1, 1200).optionalFieldOf("cooldown_ticks").forGetter(a -> a.cooldownTicks)
+    ).apply(i, ArsSpellAttack::new));
+
+    private final List<String> glyphNames;
+    private final Optional<Integer> cooldownTicks;
+    /** Built on first use: glyphs are registered after data is parsed at startup. */
+    @Nullable
+    private Spell spell;
+    private boolean broken = false;
+
+    public ArsSpellAttack(List<String> glyphNames, Optional<Integer> cooldownTicks) {
+        this.glyphNames = List.copyOf(glyphNames);
+        this.cooldownTicks = cooldownTicks;
+    }
+
+    @Override
+    public MapCodec<ArsSpellAttack> codec() {
+        return CODEC;
+    }
+
+    @Override
+    public Role role() {
+        return Role.RANGED;
+    }
+
+    /** The spell, or null if a glyph id is unknown (logged once). */
+    @Nullable
+    public Spell spell() {
+        if (spell == null && !broken) {
+            List<AbstractSpellPart> parts = new ArrayList<>();
+            for (String name : glyphNames) {
+                ResourceLocation id = name.indexOf(':') >= 0
+                        ? ResourceLocation.tryParse(name)
+                        : ResourceLocation.fromNamespaceAndPath("ars_nouveau", "glyph_" + name);
+                AbstractSpellPart part = id == null ? null : GlyphRegistry.getSpellPart(id);
+                if (part == null) {
+                    TdCore.LOGGER.error("Unknown Ars Nouveau glyph '{}' in a unit spell; the spell is disabled", name);
+                    broken = true;
+                    return null;
+                }
+                parts.add(part);
+            }
+            spell = new Spell(parts);
+        }
+        return spell;
+    }
+
+    /** Mana one cast costs before Ars' cost events. */
+    public int cost() {
+        Spell s = spell();
+        return s == null ? Integer.MAX_VALUE : s.getCost();
+    }
+
+    @Override
+    public boolean canAttack(UnitEntity unit, LivingEntity target) {
+        return spell() != null && unit.getResourceAmount() >= cost();
+    }
+
+    @Override
+    public boolean attack(UnitEntity unit, LivingEntity target) {
+        Spell s = spell();
+        if (s == null) {
+            return false;
+        }
+        unit.faceTarget(target);
+        SpellResolver resolver = new SpellResolver(new SpellContext(unit.level(), s, unit, new UnitSpellCaster(unit))).withSilent(true);
+        return resolver.onCast(ItemStack.EMPTY, unit.level());
+    }
+
+    @Override
+    public int cooldownTicks(UnitEntity unit) {
+        return cooldownTicks.orElseGet(() -> UnitAttack.super.cooldownTicks(unit));
+    }
+}
