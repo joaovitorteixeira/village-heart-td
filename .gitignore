@@ -9,3 +9,7 @@ out/
 *.iws
 .vscode/
 .DS_Store
+
+# editor swap files
+*.swp
+*.swo

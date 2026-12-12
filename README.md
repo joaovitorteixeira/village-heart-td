@@ -100,6 +100,7 @@ The game tests live in `src/test` and never ship in the jar. Each runs alone in 
 | `mobfollowslanethenhitscore` | A wave mob walks both waypoints in order before it reaches and damages the Core |
 | `mobsbreakthroughwalls` | A plank wall across the arena gets holed, and the mob reaches the Core |
 | `placementandlockrules` | One Core per world, Portal minimum distance, Portal unlock rounds, Core locks at round 1 |
+| `pathmarkerselectsportalandaddswaypoints` | Clicking the Portal with the Path Marker selects it, ground clicks add waypoints, sneak-click clears the lane |
 | `scalingandmodifiers` | Count and health formulas, Armored and Swift, tier boundaries, tier template fallback |
 | `defeatendsrunandclearswave` | END_RUN: wave mobs removed, the run ends, a new Core starts a new run |
 | `defeatrestartsroundwhenconfigured` | RESTART_ROUND: the Core comes back at half HP and the lost round is next |
