@@ -1,0 +1,10 @@
+{
+  "itemGroup.tdcore": "Tower Defense",
+  "block.tdcore.core": "Heart of the Village",
+  "item.tdcore.unit_spawn_egg": "Militia Spawn Egg",
+  "entity.tdcore.unit": "Villager Unit",
+  "unit.tdcore.militia": "Militia",
+  "bossbar.tdcore.core": "Heart of the Village",
+  "message.tdcore.core_status": "Heart of the Village: %s / %s HP",
+  "message.tdcore.core_destroyed": "The Heart of the Village has fallen!"
+}

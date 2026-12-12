@@ -1,0 +1,27 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "All Rights Reserved"
+
+[[mods]]
+modId = "tdcore"
+version = "0.1.0"
+displayName = "Tower Defense Core"
+authors = "João Vitor Teixeira"
+description = '''
+Core systems for the tower defense modpack: the Heart of the Village,
+villager units with stats, waves, needs and economy.
+'''
+
+[[dependencies.tdcore]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.tdcore]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1,1.21.2)"
+ordering = "NONE"
+side = "BOTH"

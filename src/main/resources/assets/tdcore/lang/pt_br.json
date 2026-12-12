@@ -1,0 +1,10 @@
+{
+  "itemGroup.tdcore": "Tower Defense",
+  "block.tdcore.core": "Coração da Vila",
+  "item.tdcore.unit_spawn_egg": "Ovo Gerador de Miliciano",
+  "entity.tdcore.unit": "Aldeão Soldado",
+  "unit.tdcore.militia": "Miliciano",
+  "bossbar.tdcore.core": "Coração da Vila",
+  "message.tdcore.core_status": "Coração da Vila: %s / %s de vida",
+  "message.tdcore.core_destroyed": "O Coração da Vila caiu!"
+}
