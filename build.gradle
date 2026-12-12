@@ -25,6 +25,12 @@ neoForge {
             server()
             programArgument '--nogui'
         }
+        // Headless server that runs every @GameTest in src/test and exits: ./gradlew runGameTestServer
+        gameTestServer {
+            type = "gameTestServer"
+            sourceSet = sourceSets.test
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
         configureEach {
             systemProperty 'forge.logging.markers', 'REGISTRIES'
             logLevel = org.slf4j.event.Level.DEBUG
@@ -34,9 +40,13 @@ neoForge {
     mods {
         "${mod_id}" {
             sourceSet(sourceSets.main)
+            // Game tests load as part of the mod in dev runs only; they are never in the jar.
+            sourceSet(sourceSets.test)
         }
     }
 }
+
+neoForge.addModdingDependenciesTo(sourceSets.test)
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'

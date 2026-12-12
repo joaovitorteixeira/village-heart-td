@@ -8,7 +8,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 
 /** Client-only setup. Never referenced from common code, so dedicated servers don't load it. */
-@EventBusSubscriber(modid = TdCore.MOD_ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+@EventBusSubscriber(modid = TdCore.MOD_ID, value = Dist.CLIENT)
 public final class TdClient {
     private TdClient() {
     }

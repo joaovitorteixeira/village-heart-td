@@ -24,9 +24,30 @@ Or open the folder in IntelliJ IDEA as a Gradle project and use the generated ru
 The wrapper uses Gradle 9.1.0 and ModDevGradle 2.0.148. If Gradle complains about the version, change
 `distributionUrl` in `gradle/wrapper/gradle-wrapper.properties`.
 
+Building needs a full **JDK 21** (with `javac`), not only a Java runtime: NeoForge recompiles Minecraft during setup
+and fails with `release version 21 not supported` on a JRE.
+
 ## Test the milestone gate
 
-"A unit defends the Core from a spawned zombie":
+"A unit defends the Core from a spawned zombie".
+
+### Automated
+
+```bash
+./gradlew runGameTestServer   # headless; exits non-zero if any test fails
+```
+
+The game tests live in `src/test` (`MilestoneOneGameTests`) and never ship in the jar. Each one runs in an empty
+21×6×21 arena (`data/tdcore/structure/arena.nbt`) and builds its own floor:
+
+| Test | Checks |
+| --- | --- |
+| `militiadefendscorefromzombie` | The gate: the zombie dies, the Core keeps over half its HP, the Militia lives and returns to its post |
+| `undefendedcoretakesdamage` | With no defenders a zombie walks to the Core and damages it |
+| `corebreaksatzerohealth` | The Core block breaks at 0 HP |
+| `unitstatssurvivesaveandload` | Class, level, modifiers and morale survive a save and reload with the same final stats |
+
+### By hand
 
 1. Create a creative world, open the **Tower Defense** creative tab.
 2. Place the **Heart of the Village**. Right-click it to see its HP.
