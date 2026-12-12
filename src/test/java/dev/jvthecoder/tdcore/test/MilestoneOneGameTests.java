@@ -7,15 +7,16 @@ import dev.jvthecoder.tdcore.stat.StatModifier;
 import dev.jvthecoder.tdcore.stat.StatType;
 import dev.jvthecoder.tdcore.unit.UnitEntity;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
  * Milestone 1 gate, automated: "a unit defends the Core from a spawned zombie".
@@ -24,19 +25,16 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
  * <p>Every test uses the empty 21x6x21 {@code tdcore:arena} template and lays its own stone floor.
  * Positions are relative to the arena.
  */
-@GameTestHolder(TdCore.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class MilestoneOneGameTests {
     private static final String ARENA = TestArenas.ARENA;
     private static final BlockPos CORE = new BlockPos(10, 1, 10);
     private static final BlockPos MILITIA_POST = new BlockPos(10, 1, 13);
     private static final BlockPos ZOMBIE_START = new BlockPos(10, 1, 19);
 
-    private MilestoneOneGameTests() {
+    MilestoneOneGameTests() {
     }
 
     /** The gate itself: the zombie dies, the Core keeps most of its HP, the unit lives and goes back to its post. */
-    @GameTest(template = ARENA, timeoutTicks = 800, batch = "gate")
     public static void militiaDefendsCoreFromZombie(GameTestHelper helper) {
         CoreBlockEntity core = buildArenaWithCore(helper);
         UnitEntity militia = helper.spawn(TdRegistries.UNIT.get(), MILITIA_POST);
@@ -62,7 +60,6 @@ public final class MilestoneOneGameTests {
     }
 
     /** With no defenders, a zombie walks to the Core on its own and damages it. */
-    @GameTest(template = ARENA, timeoutTicks = 400, batch = "undefended")
     public static void undefendedCoreTakesDamage(GameTestHelper helper) {
         CoreBlockEntity core = buildArenaWithCore(helper);
         helper.spawn(EntityType.ZOMBIE, ZOMBIE_START);
@@ -72,7 +69,6 @@ public final class MilestoneOneGameTests {
     }
 
     /** At 0 HP the Core block breaks. */
-    @GameTest(template = ARENA, batch = "core_breaks")
     public static void coreBreaksAtZeroHealth(GameTestHelper helper) {
         CoreBlockEntity core = buildArenaWithCore(helper);
         core.damage(helper.getLevel(), core.getBlockPos(), core.getMaxHealth());
@@ -81,7 +77,6 @@ public final class MilestoneOneGameTests {
     }
 
     /** Class, level, XP, modifiers and morale all survive a save and reload, and give the same final stats. */
-    @GameTest(template = ARENA, batch = "unit_save")
     public static void unitStatsSurviveSaveAndLoad(GameTestHelper helper) {
         buildArena(helper);
         UnitEntity unit = helper.spawn(TdRegistries.UNIT.get(), MILITIA_POST);
@@ -95,10 +90,12 @@ public final class MilestoneOneGameTests {
         helper.assertTrue(unit.getUnitLevel() == 2, "Expected level 2, got " + unit.getUnitLevel());
         helper.assertTrue(Math.abs(unit.getMaxHealth() - 28.6F) < 0.01F, "Expected 28.6 max health, got " + unit.getMaxHealth());
 
-        CompoundTag saved = unit.saveWithoutId(new CompoundTag());
-        UnitEntity copy = TdRegistries.UNIT.get().create(helper.getLevel());
+        TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
+        unit.saveWithoutId(out);
+        CompoundTag saved = out.buildResult();
+        UnitEntity copy = TdRegistries.UNIT.get().create(helper.getLevel(), EntitySpawnReason.LOAD);
         helper.assertTrue(copy != null, "Could not create a unit");
-        copy.load(saved);
+        copy.load(TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved));
 
         helper.assertTrue(copy.getUnitLevel() == unit.getUnitLevel(), "Level changed on reload");
         helper.assertTrue(copy.getUnitClass() == unit.getUnitClass(), "Class changed on reload");
@@ -121,6 +118,6 @@ public final class MilestoneOneGameTests {
     private static CoreBlockEntity buildArenaWithCore(GameTestHelper helper) {
         buildArena(helper);
         helper.setBlock(CORE, TdRegistries.CORE.get());
-        return helper.getBlockEntity(CORE);
+        return helper.getBlockEntity(CORE, CoreBlockEntity.class);
     }
 }

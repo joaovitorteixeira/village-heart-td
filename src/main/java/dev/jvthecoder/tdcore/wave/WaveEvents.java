@@ -15,12 +15,12 @@ import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.AddReloadListenerEvent;
+import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
 import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
@@ -53,8 +53,8 @@ public final class WaveEvents {
     }
 
     @SubscribeEvent
-    public static void onAddReloadListeners(AddReloadListenerEvent event) {
-        event.addListener(new WaveDefinitions());
+    public static void onAddReloadListeners(AddServerReloadListenersEvent event) {
+        event.addListener(TdCore.id(WaveDefinitions.DIRECTORY), new WaveDefinitions());
     }
 
     @SubscribeEvent
@@ -97,12 +97,12 @@ public final class WaveEvents {
         }
         WaveDirector director = WaveDirector.get(level.getServer());
         for (int i = 0; i < SPLIT_CHILDREN; i++) {
-            Mob child = EntityType.SILVERFISH.create(level);
+            Mob child = EntityType.SILVERFISH.create(level, EntitySpawnReason.EVENT);
             if (child == null) {
                 return;
             }
-            child.moveTo(parent.getX(), parent.getY(), parent.getZ(), level.random.nextFloat() * 360.0F, 0.0F);
-            EventHooks.finalizeMobSpawn(child, level, level.getCurrentDifficultyAt(parent.blockPosition()), MobSpawnType.EVENT, null);
+            child.snapTo(parent.getX(), parent.getY(), parent.getZ(), level.random.nextFloat() * 360.0F, 0.0F);
+            EventHooks.finalizeMobSpawn(child, level, level.getCurrentDifficultyAt(parent.blockPosition()), EntitySpawnReason.EVENT, null);
             WaveMobs.prepare(child, WaveMobs.round(parent), WaveMobs.portal(parent), WaveMobs.waypoint(parent),
                     WaveMobs.modifiers(parent), true);
             if (level.addFreshEntity(child)) {
@@ -135,7 +135,7 @@ public final class WaveEvents {
         if (portal == null) {
             return;
         }
-        WaveDirector director = WaveDirector.get(player.server);
+        WaveDirector director = WaveDirector.get(player.level().getServer());
         if (!director.isPortal(portal)) {
             return;
         }
@@ -145,17 +145,17 @@ public final class WaveEvents {
         if (director.getCorePos() != null && player.level().dimension().equals(director.getCoreDimension())) {
             points.add(Vec3.atCenterOf(director.getCorePos()));
         }
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = player.level();
         int sent = 0;
         for (int i = 0; i < points.size(); i++) {
             Vec3 at = points.get(i).add(0, 0.3, 0);
-            level.sendParticles(player, ParticleTypes.END_ROD, true, at.x, at.y + 0.4, at.z, 1, 0, 0, 0, 0);
+            level.sendParticles(player, ParticleTypes.END_ROD, true, false, at.x, at.y + 0.4, at.z, 1, 0, 0, 0, 0);
             if (i + 1 < points.size()) {
                 Vec3 next = points.get(i + 1).add(0, 0.3, 0);
                 double length = at.distanceTo(next);
                 for (double d = LANE_PARTICLE_SPACING; d < length && sent < LANE_PARTICLE_MAX; d += LANE_PARTICLE_SPACING, sent++) {
                     Vec3 p = at.lerp(next, d / length);
-                    level.sendParticles(player, ParticleTypes.HAPPY_VILLAGER, true, p.x, p.y, p.z, 1, 0, 0, 0, 0);
+                    level.sendParticles(player, ParticleTypes.HAPPY_VILLAGER, true, false, p.x, p.y, p.z, 1, 0, 0, 0, 0);
                 }
             }
         }

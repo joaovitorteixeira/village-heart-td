@@ -8,13 +8,13 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -31,6 +31,8 @@ import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -82,7 +84,7 @@ public class UnitEntity extends PathfinderMob {
         // Fight back when hurt (never against other units or players), and call nearby units to help.
         targetSelector.addGoal(1, new HurtByTargetGoal(this, UnitEntity.class, Player.class).setAlertOthers());
         // Attack monsters, but only those inside the guard area around the post.
-        targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Monster.class, 10, true, false, this::isInGuardArea));
+        targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Monster.class, 10, true, false, (target, level) -> isInGuardArea(target)));
     }
 
     // ---- Class, level and stats -------------------------------------------------------------
@@ -197,8 +199,8 @@ public class UnitEntity extends PathfinderMob {
     }
 
     @Override
-    protected void customServerAiStep() {
-        super.customServerAiStep();
+    protected void customServerAiStep(ServerLevel level) {
+        super.customServerAiStep(level);
         LivingEntity target = getTarget();
         if (target != null && post != null) {
             double leash = stats.get(StatType.RANGE) + LEASH_MARGIN;
@@ -209,9 +211,9 @@ public class UnitEntity extends PathfinderMob {
     }
 
     @Override
-    public boolean killedEntity(ServerLevel level, LivingEntity entity) {
+    public boolean killedEntity(ServerLevel level, LivingEntity entity, DamageSource source) {
         gainXp(XP_PER_KILL);
-        return super.killedEntity(level, entity);
+        return super.killedEntity(level, entity, source);
     }
 
     @Override
@@ -227,27 +229,27 @@ public class UnitEntity extends PathfinderMob {
             return super.mobInteract(player, hand);
         }
         if (!level().isClientSide()) {
-            player.sendSystemMessage(Component.translatable(unitClass.translationKey())
+            player.displayClientMessage(Component.translatable(unitClass.translationKey())
                     .withStyle(ChatFormatting.GOLD)
                     .append(Component.literal(String.format(Locale.ROOT, "  Level %d  (%d/%d XP)",
-                            unitLevel, xp, unitLevel >= MAX_LEVEL ? 0 : xpToNextLevel())).withStyle(ChatFormatting.GRAY)));
-            player.sendSystemMessage(Component.literal(String.format(Locale.ROOT,
+                            unitLevel, xp, unitLevel >= MAX_LEVEL ? 0 : xpToNextLevel())).withStyle(ChatFormatting.GRAY)), false);
+            player.displayClientMessage(Component.literal(String.format(Locale.ROOT,
                     "Health %.0f/%.0f  Armor %.1f  Damage %.1f  Attack speed %.2f/s  Guard range %.0f  Morale %.2f",
                     getHealth(), getMaxHealth(),
                     stats.get(StatType.ARMOR),
                     stats.get(StatType.DAMAGE),
                     stats.get(StatType.ATTACK_SPEED),
                     stats.get(StatType.RANGE),
-                    stats.getMorale())));
+                    stats.getMorale())), false);
         }
-        return InteractionResult.sidedSuccess(level().isClientSide());
+        return InteractionResult.SUCCESS;
     }
 
     // ---- Saving -----------------------------------------------------------------------------
 
     @Override
-    public void addAdditionalSaveData(CompoundTag tag) {
-        super.addAdditionalSaveData(tag);
+    protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
         CompoundTag unit = new CompoundTag();
         unit.putString("Class", unitClass.id().toString());
         unit.putInt("Level", unitLevel);
@@ -256,21 +258,21 @@ public class UnitEntity extends PathfinderMob {
             unit.putLong("Post", post.asLong());
         }
         unit.put("Stats", stats.save());
-        tag.put("TdUnit", unit);
+        output.store("TdUnit", CompoundTag.CODEC, unit);
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag tag) {
-        super.readAdditionalSaveData(tag);
-        if (!tag.contains("TdUnit", Tag.TAG_COMPOUND)) {
+    protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        CompoundTag unit = input.read("TdUnit", CompoundTag.CODEC).orElse(null);
+        if (unit == null) {
             return;
         }
-        CompoundTag unit = tag.getCompound("TdUnit");
-        unitLevel = Math.max(1, Math.min(MAX_LEVEL, unit.getInt("Level")));
-        xp = unit.getInt("Xp");
-        post = unit.contains("Post") ? BlockPos.of(unit.getLong("Post")) : null;
-        stats.load(unit.getCompound("Stats"));
-        UnitClass saved = UnitClasses.get(ResourceLocation.tryParse(unit.getString("Class")));
+        unitLevel = Math.max(1, Math.min(MAX_LEVEL, unit.getIntOr("Level", 1)));
+        xp = unit.getIntOr("Xp", 0);
+        post = unit.getLong("Post").map(BlockPos::of).orElse(null);
+        stats.load(unit.getCompoundOrEmpty("Stats"));
+        UnitClass saved = UnitClasses.get(Identifier.tryParse(unit.getStringOr("Class", "")));
         applyClass(saved != null ? saved : UnitClasses.MILITIA, false);
     }
 

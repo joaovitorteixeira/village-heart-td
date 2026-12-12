@@ -2,8 +2,7 @@ package dev.jvthecoder.tdcore.stat;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
 import java.util.Collection;
@@ -25,7 +24,7 @@ public final class StatSheet {
     public static final double MAX_MORALE = 1.25;
 
     private final EnumMap<StatType, Double> base = new EnumMap<>(StatType.class);
-    private final Map<ResourceLocation, StatModifier> modifiers = new LinkedHashMap<>();
+    private final Map<Identifier, StatModifier> modifiers = new LinkedHashMap<>();
     private final EnumMap<StatType, Double> cache = new EnumMap<>(StatType.class);
     private double morale = 1.0;
     private boolean cacheValid = false;
@@ -46,7 +45,7 @@ public final class StatSheet {
         changed();
     }
 
-    public void removeModifier(ResourceLocation id) {
+    public void removeModifier(Identifier id) {
         if (modifiers.remove(id) != null) {
             changed();
         }
@@ -113,14 +112,14 @@ public final class StatSheet {
 
     public void load(CompoundTag tag) {
         modifiers.clear();
-        ListTag list = tag.getList("Modifiers", Tag.TAG_COMPOUND);
+        ListTag list = tag.getListOrEmpty("Modifiers");
         for (int i = 0; i < list.size(); i++) {
-            StatModifier m = StatModifier.load(list.getCompound(i));
+            StatModifier m = StatModifier.load(list.getCompoundOrEmpty(i));
             if (m != null) {
                 modifiers.put(m.id(), m);
             }
         }
-        morale = tag.contains("Morale") ? Mth.clamp(tag.getDouble("Morale"), MIN_MORALE, MAX_MORALE) : 1.0;
+        morale = Mth.clamp(tag.getDoubleOr("Morale", 1.0), MIN_MORALE, MAX_MORALE);
         changed();
     }
 }

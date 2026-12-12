@@ -1,11 +1,8 @@
 package dev.jvthecoder.tdcore.wave;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonElement;
-import com.mojang.serialization.JsonOps;
 import dev.jvthecoder.tdcore.TdCore;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.FileToIdConverter;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
@@ -20,9 +17,8 @@ import java.util.Optional;
  * Loads every wave file under {@code data/<namespace>/td_waves/} and answers "which wave is round r?".
  * Reloaded with {@code /reload}, so waves can be tuned without restarting.
  */
-public final class WaveDefinitions extends SimpleJsonResourceReloadListener {
+public final class WaveDefinitions extends SimpleJsonResourceReloadListener<WaveDefinition> {
     public static final String DIRECTORY = "td_waves";
-    private static final Gson GSON = new GsonBuilder().create();
 
     /** Used when no file covers a round and no template exists for its tier, so the game never stalls. */
     private static final WaveDefinition FALLBACK = new WaveDefinition(List.of(), Optional.empty(),
@@ -32,28 +28,27 @@ public final class WaveDefinitions extends SimpleJsonResourceReloadListener {
     private static volatile Map<Integer, WaveDefinition> byTier = Map.of();
 
     public WaveDefinitions() {
-        super(GSON, DIRECTORY);
+        super(WaveDefinition.CODEC, FileToIdConverter.json(DIRECTORY));
     }
 
     @Override
-    protected void apply(Map<ResourceLocation, JsonElement> files, ResourceManager resources, ProfilerFiller profiler) {
+    protected void apply(Map<Identifier, WaveDefinition> files, ResourceManager resources, ProfilerFiller profiler) {
+        // Files that fail to parse are logged and skipped by the base class.
         Map<Integer, WaveDefinition> rounds = new HashMap<>();
         Map<Integer, WaveDefinition> tiers = new HashMap<>();
-        files.forEach((id, json) -> WaveDefinition.CODEC.parse(JsonOps.INSTANCE, json)
-                .resultOrPartial(error -> TdCore.LOGGER.error("Skipping wave {}: {}", id, error))
-                .ifPresent(def -> {
-                    def.templateTier().ifPresent(tier -> putUnique(tiers, tier, def, id, "template for tier"));
-                    def.rounds().forEach(round -> putUnique(rounds, round, def, id, "round"));
-                    if (def.rounds().isEmpty() && def.templateTier().isEmpty()) {
-                        TdCore.LOGGER.warn("Wave {} has neither 'rounds' nor 'template_tier', so it is never used", id);
-                    }
-                }));
+        files.forEach((id, def) -> {
+            def.templateTier().ifPresent(tier -> putUnique(tiers, tier, def, id, "template for tier"));
+            def.rounds().forEach(round -> putUnique(rounds, round, def, id, "round"));
+            if (def.rounds().isEmpty() && def.templateTier().isEmpty()) {
+                TdCore.LOGGER.warn("Wave {} has neither 'rounds' nor 'template_tier', so it is never used", id);
+            }
+        });
         byRound = Map.copyOf(rounds);
         byTier = Map.copyOf(tiers);
         TdCore.LOGGER.info("Loaded {} round waves and {} tier templates", rounds.size(), tiers.size());
     }
 
-    private static void putUnique(Map<Integer, WaveDefinition> map, int key, WaveDefinition def, ResourceLocation id, String what) {
+    private static void putUnique(Map<Integer, WaveDefinition> map, int key, WaveDefinition def, Identifier id, String what) {
         if (map.put(key, def) != null) {
             TdCore.LOGGER.warn("Wave {} replaces an earlier file for {} {}", id, what, key);
         }

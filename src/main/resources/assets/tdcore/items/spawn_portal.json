@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "tdcore:item/spawn_portal"
+  }
+}

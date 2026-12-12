@@ -20,17 +20,17 @@ public final class TdCommands {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("td")
                 .then(Commands.literal("status").executes(TdCommands::status))
-                .then(Commands.literal("start").requires(s -> s.hasPermission(2)).executes(ctx -> {
+                .then(Commands.literal("start").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)).executes(ctx -> {
                     boolean ok = director(ctx).skipPreparation(server(ctx), ctx.getSource().getPlayer());
                     return reply(ctx, ok ? "Preparation skipped." : "Not in Preparation.", ok);
                 }))
-                .then(Commands.literal("round").requires(s -> s.hasPermission(2))
+                .then(Commands.literal("round").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .then(Commands.argument("round", IntegerArgumentType.integer(1)).executes(ctx -> {
                             int next = IntegerArgumentType.getInteger(ctx, "round");
                             director(ctx).setNextRound(server(ctx), next, 20 * 10);
                             return reply(ctx, "Next round is " + next + ", starting in 10 s.", true);
                         })))
-                .then(Commands.literal("prep").requires(s -> s.hasPermission(2))
+                .then(Commands.literal("prep").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .then(Commands.argument("seconds", IntegerArgumentType.integer(1)).executes(ctx -> {
                             WaveDirector d = director(ctx);
                             if (d.getState() != WaveState.PREPARATION) {
@@ -40,11 +40,11 @@ public final class TdCommands {
                             d.setNextRound(server(ctx), d.getRound() + 1, seconds * 20);
                             return reply(ctx, "Preparation ends in " + seconds + " s.", true);
                         })))
-                .then(Commands.literal("killwave").requires(s -> s.hasPermission(2)).executes(ctx -> {
+                .then(Commands.literal("killwave").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)).executes(ctx -> {
                     int killed = director(ctx).killWave(server(ctx));
                     return reply(ctx, "Killed " + killed + " wave mobs.", true);
                 }))
-                .then(Commands.literal("reset").requires(s -> s.hasPermission(2)).executes(ctx -> {
+                .then(Commands.literal("reset").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)).executes(ctx -> {
                     director(ctx).reset(server(ctx));
                     return reply(ctx, "Wave Director reset. Place a Heart of the Village and Spawn Portals again.", true);
                 })));
@@ -52,7 +52,7 @@ public final class TdCommands {
 
     private static int status(CommandContext<CommandSourceStack> ctx) {
         WaveDirector d = director(ctx);
-        String core = d.getCorePos() == null ? "none" : d.getCorePos().toShortString() + " in " + d.getCoreDimension().location();
+        String core = d.getCorePos() == null ? "none" : d.getCorePos().toShortString() + " in " + d.getCoreDimension().identifier();
         String mods = d.getModifiers().isEmpty() ? "none" : d.getModifiers().stream().map(WaveModifier::id).collect(Collectors.joining(", "));
         String text = switch (d.getState()) {
             case PREPARATION -> "Preparation: round " + (d.getRound() + 1) + " in " + d.getCountdownTicks() / 20 + " s";

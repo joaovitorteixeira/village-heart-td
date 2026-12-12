@@ -1,14 +1,14 @@
 package dev.jvthecoder.tdcore.stat;
 
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * One change to one stat, identified by a unique id so the same source can replace or remove it
  * (for example when gear is swapped or a timed buff ends).
  */
-public record StatModifier(ResourceLocation id, StatType stat, Operation operation, double amount) {
+public record StatModifier(Identifier id, StatType stat, Operation operation, double amount) {
 
     public enum Operation {
         /** Added to the base value. */
@@ -28,17 +28,17 @@ public record StatModifier(ResourceLocation id, StatType stat, Operation operati
 
     @Nullable
     public static StatModifier load(CompoundTag tag) {
-        ResourceLocation id = ResourceLocation.tryParse(tag.getString("Id"));
-        StatType stat = StatType.byId(tag.getString("Stat"));
+        Identifier id = Identifier.tryParse(tag.getStringOr("Id", ""));
+        StatType stat = StatType.byId(tag.getStringOr("Stat", ""));
         if (id == null || stat == null) {
             return null;
         }
         Operation op;
         try {
-            op = Operation.valueOf(tag.getString("Op"));
+            op = Operation.valueOf(tag.getStringOr("Op", ""));
         } catch (IllegalArgumentException e) {
             return null;
         }
-        return new StatModifier(id, stat, op, tag.getDouble("Amount"));
+        return new StatModifier(id, stat, op, tag.getDoubleOr("Amount", 0));
     }
 }

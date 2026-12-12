@@ -10,7 +10,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -31,10 +31,10 @@ import java.util.List;
  */
 public final class WaveMobs {
     public static final String TAG = "tdcore_wave";
-    private static final ResourceLocation HEALTH_SCALING = TdCore.id("wave_health_scaling");
-    private static final ResourceLocation DAMAGE_SCALING = TdCore.id("wave_damage_scaling");
-    private static final ResourceLocation ARMORED = TdCore.id("wave_armored");
-    private static final ResourceLocation SWIFT = TdCore.id("wave_swift");
+    private static final Identifier HEALTH_SCALING = TdCore.id("wave_health_scaling");
+    private static final Identifier DAMAGE_SCALING = TdCore.id("wave_damage_scaling");
+    private static final Identifier ARMORED = TdCore.id("wave_armored");
+    private static final Identifier SWIFT = TdCore.id("wave_swift");
     /** Share of a Sappers wave that goes for units and walls first. */
     private static final float SAPPER_CHANCE = 0.25F;
 
@@ -75,7 +75,7 @@ public final class WaveMobs {
         mob.setHealth(mob.getMaxHealth());
     }
 
-    private static void addMultiplier(Mob mob, Holder<Attribute> attribute, ResourceLocation id, double amount) {
+    private static void addMultiplier(Mob mob, Holder<Attribute> attribute, Identifier id, double amount) {
         AttributeInstance instance = mob.getAttribute(attribute);
         if (instance != null && amount != 0.0) {
             instance.addOrReplacePermanentModifier(new AttributeModifier(id, amount, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
@@ -91,26 +91,26 @@ public final class WaveMobs {
     // ---- Reading the tag ---------------------------------------------------------------------
 
     public static boolean isWaveMob(Entity entity) {
-        return entity.getPersistentData().contains(TAG, Tag.TAG_COMPOUND);
+        return entity.getPersistentData().getCompound(TAG).isPresent();
     }
 
     /** The mob's live wave tag. Only call on wave mobs. */
     private static CompoundTag data(Entity entity) {
-        return entity.getPersistentData().getCompound(TAG);
+        return entity.getPersistentData().getCompoundOrEmpty(TAG);
     }
 
     public static int round(Entity entity) {
-        return data(entity).getInt("Round");
+        return data(entity).getIntOr("Round", 0);
     }
 
     @Nullable
     public static BlockPos portal(Entity entity) {
         CompoundTag data = data(entity);
-        return data.contains("Portal") ? BlockPos.of(data.getLong("Portal")) : null;
+        return data.getLong("Portal").map(BlockPos::of).orElse(null);
     }
 
     public static int waypoint(Entity entity) {
-        return data(entity).getInt("Waypoint");
+        return data(entity).getIntOr("Waypoint", 0);
     }
 
     public static void setWaypoint(Entity entity, int index) {
@@ -118,9 +118,9 @@ public final class WaveMobs {
     }
 
     public static boolean hasModifier(Entity entity, WaveModifier modifier) {
-        ListTag mods = data(entity).getList("Modifiers", Tag.TAG_STRING);
+        ListTag mods = data(entity).getListOrEmpty("Modifiers");
         for (int i = 0; i < mods.size(); i++) {
-            if (modifier.id().equals(mods.getString(i))) {
+            if (modifier.id().equals(mods.getStringOr(i, ""))) {
                 return true;
             }
         }
@@ -128,15 +128,15 @@ public final class WaveMobs {
     }
 
     public static List<WaveModifier> modifiers(Entity entity) {
-        ListTag mods = data(entity).getList("Modifiers", Tag.TAG_STRING);
-        return mods.stream().map(Tag::getAsString).map(WaveModifier::byId).filter(m -> m != null).toList();
+        ListTag mods = data(entity).getListOrEmpty("Modifiers");
+        return mods.stream().flatMap(t -> t.asString().stream()).map(WaveModifier::byId).filter(m -> m != null).toList();
     }
 
     public static boolean isSapper(Entity entity) {
-        return data(entity).getBoolean("Sapper");
+        return data(entity).getBooleanOr("Sapper", false);
     }
 
     public static boolean isSplitChild(Entity entity) {
-        return data(entity).getBoolean("SplitChild");
+        return data(entity).getBooleanOr("SplitChild", false);
     }
 }

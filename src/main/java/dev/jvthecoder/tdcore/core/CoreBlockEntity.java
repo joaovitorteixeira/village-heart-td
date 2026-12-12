@@ -5,8 +5,8 @@ import dev.jvthecoder.tdcore.wave.WaveDirector;
 import dev.jvthecoder.tdcore.wave.WaveMobs;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
@@ -151,17 +151,26 @@ public class CoreBlockEntity extends BlockEntity {
         setChanged();
     }
 
+    /** Runs whenever the Core block is replaced (mined, exploded, /setblock): the run loses its Core. */
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        tag.putInt("Health", health);
-        tag.putInt("MaxHealth", maxHealth);
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        if (level instanceof ServerLevel serverLevel) {
+            WaveDirector.get(serverLevel.getServer()).onCoreRemoved(serverLevel, pos);
+        }
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
-        maxHealth = tag.contains("MaxHealth") ? tag.getInt("MaxHealth") : DEFAULT_MAX_HEALTH;
-        health = tag.contains("Health") ? tag.getInt("Health") : maxHealth;
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        output.putInt("Health", health);
+        output.putInt("MaxHealth", maxHealth);
+    }
+
+    @Override
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        maxHealth = input.getIntOr("MaxHealth", DEFAULT_MAX_HEALTH);
+        health = input.getIntOr("Health", maxHealth);
     }
 }

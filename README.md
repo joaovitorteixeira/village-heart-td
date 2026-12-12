@@ -1,6 +1,6 @@
 # Tower Defense Core (`tdcore`)
 
-Custom mod for the tower defense modpack. Minecraft **1.21.1**, **NeoForge 21.1.256**, Java 21.
+Custom mod for the tower defense modpack. Minecraft **1.21.11**, **NeoForge 21.11.48**, Java 21.
 
 This covers **Milestone 1: Foundation** and **Milestone 2: Waves** from the design doc.
 
@@ -87,24 +87,25 @@ Look-up order for round r: its own file, then the template for its tier, then a 
 ./gradlew runGameTestServer   # headless; exits non-zero if any test fails
 ```
 
-The game tests live in `src/test` and never ship in the jar. Each runs alone in an empty arena
+The game tests live in `src/test` and never ship in the jar. `TdGameTests` registers them (since 1.21.5 a test
+is a registry entry, not an annotation); add new tests to its list. Each runs alone, at midnight, in an empty arena
 (`data/tdcore/structure/arena.nbt` 21×6×21, `arena_large.nbt` 31×8×31) and builds its own floor.
 
 | Test | Checks |
 | --- | --- |
-| `militiadefendscorefromzombie` | **M1 gate**: the zombie dies, the Core keeps over half its HP, the Militia lives and returns to its post |
-| `undefendedcoretakesdamage` | With no defenders a zombie walks to the Core and damages it |
-| `corebreaksatzerohealth` | The Core block breaks at 0 HP |
-| `unitstatssurvivesaveandload` | Class, level, modifiers and morale survive a save and reload with the same final stats |
-| `tenroundsplayendtoend` | **M2 gate**: rounds 1–10 from the shipped JSON each spawn their scaled count at the Portal, roll modifiers from round 5, clear and move on (mobs are killed as they appear) |
-| `mobfollowslanethenhitscore` | A wave mob walks both waypoints in order before it reaches and damages the Core |
-| `mobsbreakthroughwalls` | A plank wall across the arena gets holed, and the mob reaches the Core |
-| `placementandlockrules` | One Core per world, Portal minimum distance, Portal unlock rounds, Core locks at round 1 |
-| `scalingandmodifiers` | Count and health formulas, Armored and Swift, tier boundaries, tier template fallback |
-| `defeatendsrunandclearswave` | END_RUN: wave mobs removed, the run ends, a new Core starts a new run |
-| `defeatrestartsroundwhenconfigured` | RESTART_ROUND: the Core comes back at half HP and the lost round is next |
-| `directorsurvivessaveandload` | A mid-round save keeps state, round, queue, live mobs, modifiers, lanes and the Core |
-| `hudpayloadroundtrip` | The HUD packet encodes and decodes unchanged |
+| `militia_defends_core_from_zombie` | **M1 gate**: the zombie dies, the Core keeps over half its HP, the Militia lives and returns to its post |
+| `undefended_core_takes_damage` | With no defenders a zombie walks to the Core and damages it |
+| `core_breaks_at_zero_health` | The Core block breaks at 0 HP |
+| `unit_stats_survive_save_and_load` | Class, level, modifiers and morale survive a save and reload with the same final stats |
+| `ten_rounds_play_end_to_end` | **M2 gate**: rounds 1–10 from the shipped JSON each spawn their scaled count at the Portal, roll modifiers from round 5, clear and move on (mobs are killed as they appear) |
+| `mob_follows_lane_then_hits_core` | A wave mob walks both waypoints in order before it reaches and damages the Core |
+| `mobs_break_through_walls` | A plank wall across the arena gets holed, and the mob reaches the Core |
+| `placement_and_lock_rules` | One Core per world, Portal minimum distance, Portal unlock rounds, Core locks at round 1 |
+| `scaling_and_modifiers` | Count and health formulas, Armored and Swift, tier boundaries, tier template fallback |
+| `defeat_ends_run_and_clears_wave` | END_RUN: wave mobs removed, the run ends, a new Core starts a new run |
+| `defeat_restarts_round_when_configured` | RESTART_ROUND: the Core comes back at half HP and the lost round is next |
+| `director_survives_save_and_load` | A mid-round save keeps state, round, queue, live mobs, modifiers, lanes and the Core |
+| `hud_payload_round_trip` | The HUD packet encodes and decodes unchanged |
 
 ## Layout
 
@@ -128,7 +129,8 @@ dev.jvthecoder.tdcore
   (Vindicators, and a Ravager in round 10) and drop no Tier Sigil.
 - Coins don't exist yet (milestone 4): round rewards only announce their coin amount, and the Start button pays no bonus.
 - Splitting spawns 2 silverfish per death, which can triple a wave (round 9: 59 mobs becomes 177). Tune in playtests.
-- The HUD and lane particles are compiled and their packet is tested, but they have only been seen in-game if you ran the client.
+- The HUD, lane particles, unit renderer and item models are compiled (the HUD packet is tested), but nothing client-side
+  has been seen in-game since the 1.21.11 port: check them with `./gradlew runClient`.
 - Unit classes are in Java (`UnitClasses`); milestone 3 moves them to data pack JSON.
 - `StatType` is an enum; milestone 3 turns it into a registry for compat modules.
 - The post is the spawn position; Tower blocks come in milestone 3.

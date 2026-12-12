@@ -7,15 +7,16 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Draws a Spawn Portal's lane:
@@ -39,7 +40,7 @@ public class PathMarkerItem extends Item {
         Level level = context.getLevel();
         Player player = context.getPlayer();
         if (!(level instanceof ServerLevel serverLevel) || player == null) {
-            return InteractionResult.sidedSuccess(level.isClientSide);
+            return InteractionResult.SUCCESS;
         }
         WaveDirector director = WaveDirector.get(serverLevel.getServer());
         ItemStack stack = context.getItemInHand();
@@ -77,10 +78,10 @@ public class PathMarkerItem extends Item {
     }
 
     @Override
-    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (!player.isShiftKeyDown()) {
-            return InteractionResultHolder.pass(stack);
+            return InteractionResult.PASS;
         }
         if (level instanceof ServerLevel serverLevel) {
             WaveDirector director = WaveDirector.get(serverLevel.getServer());
@@ -90,7 +91,7 @@ public class PathMarkerItem extends Item {
                 player.displayClientMessage(Component.translatable("message.tdcore.marker_removed", left), true);
             }
         }
-        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+        return InteractionResult.SUCCESS;
     }
 
     /** The selected Portal, or null (and the selection is cleared) if it no longer exists. */
@@ -109,11 +110,13 @@ public class PathMarkerItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("item.tdcore.path_marker.tooltip").withStyle(ChatFormatting.GRAY));
+    @SuppressWarnings("deprecation") // still called by vanilla; the replacement is a tooltip data component
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip,
+                                TooltipFlag flag) {
+        tooltip.accept(Component.translatable("item.tdcore.path_marker.tooltip").withStyle(ChatFormatting.GRAY));
         BlockPos portal = stack.get(TdRegistries.SELECTED_PORTAL.get());
         if (portal != null) {
-            tooltip.add(Component.translatable("item.tdcore.path_marker.selected", portal.getX(), portal.getY(), portal.getZ())
+            tooltip.accept(Component.translatable("item.tdcore.path_marker.selected", portal.getX(), portal.getY(), portal.getZ())
                     .withStyle(ChatFormatting.LIGHT_PURPLE));
         }
     }

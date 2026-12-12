@@ -3,7 +3,7 @@ package dev.jvthecoder.tdcore.wave;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.entity.EntityType;
 
@@ -56,11 +56,11 @@ public record WaveDefinition(
     }
 
     /** Given to every participating player when the round is cleared. */
-    public record Reward(int coins, Optional<ResourceLocation> lootTable) {
+    public record Reward(int coins, Optional<Identifier> lootTable) {
         public static final Reward NONE = new Reward(0, Optional.empty());
         public static final Codec<Reward> CODEC = RecordCodecBuilder.create(i -> i.group(
                 ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("coins", 0).forGetter(Reward::coins),
-                ResourceLocation.CODEC.optionalFieldOf("loot_table").forGetter(Reward::lootTable)
+                Identifier.CODEC.optionalFieldOf("loot_table").forGetter(Reward::lootTable)
         ).apply(i, Reward::new));
     }
 }

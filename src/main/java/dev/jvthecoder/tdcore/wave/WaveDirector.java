@@ -1,5 +1,6 @@
 package dev.jvthecoder.tdcore.wave;
 
+import com.mojang.serialization.Codec;
 import dev.jvthecoder.tdcore.TdCore;
 import dev.jvthecoder.tdcore.config.TdConfig;
 import dev.jvthecoder.tdcore.core.CoreBlockEntity;
@@ -7,19 +8,18 @@ import dev.jvthecoder.tdcore.net.WaveHudPayload;
 import dev.jvthecoder.tdcore.registry.TdRegistries;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.LongTag;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -29,11 +29,12 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
@@ -82,9 +83,12 @@ public final class WaveDirector extends SavedData {
     private int portalCursor = 0;
     private int hudTicker = 0;
 
+    /** Saved as one compound tag, written and read by save() and load(). */
+    public static final Codec<WaveDirector> CODEC = CompoundTag.CODEC.xmap(WaveDirector::load, d -> d.save(new CompoundTag()));
+    private static final SavedDataType<WaveDirector> TYPE = new SavedDataType<>(NAME, WaveDirector::new, CODEC);
+
     public static WaveDirector get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(
-                new SavedData.Factory<>(WaveDirector::new, WaveDirector::load), NAME);
+        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
     }
 
     // ---- Core and portals ---------------------------------------------------------------------
@@ -283,7 +287,7 @@ public final class WaveDirector extends SavedData {
         for (UUID id : List.copyOf(liveMobs)) {
             Entity mob = findEntity(server, id);
             if (mob != null) {
-                mob.kill();
+                mob.kill((ServerLevel) mob.level());
                 killed++;
             }
         }
@@ -427,17 +431,17 @@ public final class WaveDirector extends SavedData {
         }
     }
 
-    private void spawnMob(ServerLevel level, ResourceLocation typeId, @Nullable BlockPos portal) {
-        EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.get(typeId);
-        if (!(type.create(level) instanceof Mob mob)) {
+    private void spawnMob(ServerLevel level, Identifier typeId, @Nullable BlockPos portal) {
+        EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(typeId);
+        if (!(type.create(level, EntitySpawnReason.EVENT) instanceof Mob mob)) {
             TdCore.LOGGER.warn("Wave entity {} is not a mob; skipping it", typeId);
             return;
         }
         BlockPos at = portal != null ? portal.above() : fallbackSpawnPos(level);
         double ox = portal != null ? (level.random.nextDouble() - 0.5) : 0.0;
         double oz = portal != null ? (level.random.nextDouble() - 0.5) : 0.0;
-        mob.moveTo(at.getX() + 0.5 + ox, at.getY(), at.getZ() + 0.5 + oz, level.random.nextFloat() * 360.0F, 0.0F);
-        EventHooks.finalizeMobSpawn(mob, level, level.getCurrentDifficultyAt(at), MobSpawnType.EVENT, null);
+        mob.snapTo(at.getX() + 0.5 + ox, at.getY(), at.getZ() + 0.5 + oz, level.random.nextFloat() * 360.0F, 0.0F);
+        EventHooks.finalizeMobSpawn(mob, level, level.getCurrentDifficultyAt(at), EntitySpawnReason.EVENT, null);
         WaveMobs.prepare(mob, round, portal, 0, modifiers, false);
         if (level.addFreshEntity(mob)) {
             liveMobs.add(mob.getUUID());
@@ -593,13 +597,13 @@ public final class WaveDirector extends SavedData {
     // ---- Saving -------------------------------------------------------------------------------
 
     private static final class PendingSpawn {
-        final ResourceLocation entity;
+        final Identifier entity;
         int remaining;
         final int burst;
         final int interval;
         int nextTick;
 
-        PendingSpawn(ResourceLocation entity, int remaining, int burst, int interval, int nextTick) {
+        PendingSpawn(Identifier entity, int remaining, int burst, int interval, int nextTick) {
             this.entity = entity;
             this.remaining = remaining;
             this.burst = burst;
@@ -619,21 +623,20 @@ public final class WaveDirector extends SavedData {
 
         @Nullable
         static PendingSpawn load(CompoundTag tag) {
-            ResourceLocation id = ResourceLocation.tryParse(tag.getString("Entity"));
-            return id == null ? null : new PendingSpawn(id, tag.getInt("Remaining"), Math.max(1, tag.getInt("Burst")),
-                    Math.max(1, tag.getInt("Interval")), tag.getInt("NextTick"));
+            Identifier id = Identifier.tryParse(tag.getStringOr("Entity", ""));
+            return id == null ? null : new PendingSpawn(id, tag.getIntOr("Remaining", 0), Math.max(1, tag.getIntOr("Burst", 1)),
+                    Math.max(1, tag.getIntOr("Interval", 1)), tag.getIntOr("NextTick", 0));
         }
     }
 
-    @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+    public CompoundTag save(CompoundTag tag) {
         tag.putInt("DataVersion", 1);
         tag.putString("State", state.name());
         tag.putInt("Round", round);
         tag.putInt("Countdown", countdownTicks);
         if (corePos != null && coreDimension != null) {
-            tag.putString("CoreDimension", coreDimension.location().toString());
-            tag.put("CorePos", NbtUtils.writeBlockPos(corePos));
+            tag.putString("CoreDimension", coreDimension.identifier().toString());
+            tag.store("CorePos", BlockPos.CODEC, corePos);
         }
         tag.putBoolean("RestoreCore", restoreCore);
 
@@ -648,9 +651,7 @@ public final class WaveDirector extends SavedData {
         });
         tag.put("Portals", portalList);
 
-        ListTag live = new ListTag();
-        liveMobs.forEach(id -> live.add(NbtUtils.createUUID(id)));
-        tag.put("LiveMobs", live);
+        tag.store("LiveMobs", UUIDUtil.CODEC_SET, liveMobs);
         ListTag queueTag = new ListTag();
         queue.forEach(s -> queueTag.add(s.save()));
         tag.put("Queue", queueTag);
@@ -664,18 +665,18 @@ public final class WaveDirector extends SavedData {
         return tag;
     }
 
-    public static WaveDirector load(CompoundTag tag, HolderLookup.Provider registries) {
+    public static WaveDirector load(CompoundTag tag) {
         WaveDirector d = new WaveDirector();
         try {
-            d.state = WaveState.valueOf(tag.getString("State"));
+            d.state = WaveState.valueOf(tag.getStringOr("State", ""));
         } catch (IllegalArgumentException e) {
             d.state = WaveState.IDLE;
         }
-        d.round = tag.getInt("Round");
-        d.countdownTicks = tag.getInt("Countdown");
+        d.round = tag.getIntOr("Round", 0);
+        d.countdownTicks = tag.getIntOr("Countdown", 0);
         if (tag.contains("CorePos")) {
-            ResourceLocation dim = ResourceLocation.tryParse(tag.getString("CoreDimension"));
-            d.corePos = NbtUtils.readBlockPos(tag, "CorePos").orElse(null);
+            Identifier dim = Identifier.tryParse(tag.getStringOr("CoreDimension", ""));
+            d.corePos = tag.read("CorePos", BlockPos.CODEC).orElse(null);
             d.coreDimension = dim == null ? null : ResourceKey.create(Registries.DIMENSION, dim);
             if (d.corePos == null || d.coreDimension == null) {
                 d.corePos = null;
@@ -683,40 +684,37 @@ public final class WaveDirector extends SavedData {
                 d.state = WaveState.IDLE;
             }
         }
-        d.restoreCore = tag.getBoolean("RestoreCore");
+        d.restoreCore = tag.getBooleanOr("RestoreCore", false);
 
-        ListTag portalList = tag.getList("Portals", Tag.TAG_COMPOUND);
+        ListTag portalList = tag.getListOrEmpty("Portals");
         for (int i = 0; i < portalList.size(); i++) {
-            CompoundTag p = portalList.getCompound(i);
+            CompoundTag p = portalList.getCompoundOrEmpty(i);
             List<BlockPos> lane = new ArrayList<>();
-            ListTag laneTag = p.getList("Lane", Tag.TAG_LONG);
-            for (Tag w : laneTag) {
-                lane.add(BlockPos.of(((LongTag) w).getAsLong()));
+            for (Tag w : p.getListOrEmpty("Lane")) {
+                w.asLong().ifPresent(l -> lane.add(BlockPos.of(l)));
             }
-            d.portals.put(BlockPos.of(p.getLong("Pos")), lane);
+            p.getLong("Pos").ifPresent(pos -> d.portals.put(BlockPos.of(pos), lane));
         }
 
-        for (Tag id : tag.getList("LiveMobs", Tag.TAG_INT_ARRAY)) {
-            d.liveMobs.add(NbtUtils.loadUUID(id));
-        }
-        ListTag queueTag = tag.getList("Queue", Tag.TAG_COMPOUND);
+        tag.read("LiveMobs", UUIDUtil.CODEC_SET).ifPresent(d.liveMobs::addAll);
+        ListTag queueTag = tag.getListOrEmpty("Queue");
         for (int i = 0; i < queueTag.size(); i++) {
-            PendingSpawn s = PendingSpawn.load(queueTag.getCompound(i));
+            PendingSpawn s = PendingSpawn.load(queueTag.getCompoundOrEmpty(i));
             if (s != null) {
                 d.queue.add(s);
             }
         }
-        ListTag mods = tag.getList("Modifiers", Tag.TAG_STRING);
+        ListTag mods = tag.getListOrEmpty("Modifiers");
         for (int i = 0; i < mods.size(); i++) {
-            WaveModifier m = WaveModifier.byId(mods.getString(i));
+            WaveModifier m = WaveModifier.byId(mods.getStringOr(i, ""));
             if (m != null) {
                 d.modifiers.add(m);
             }
         }
-        d.waveTotal = tag.getInt("WaveTotal");
-        d.combatTicks = tag.getInt("CombatTicks");
-        d.reward = new WaveDefinition.Reward(tag.getInt("RewardCoins"),
-                tag.contains("RewardLoot") ? java.util.Optional.ofNullable(ResourceLocation.tryParse(tag.getString("RewardLoot"))) : java.util.Optional.empty());
+        d.waveTotal = tag.getIntOr("WaveTotal", 0);
+        d.combatTicks = tag.getIntOr("CombatTicks", 0);
+        d.reward = new WaveDefinition.Reward(tag.getIntOr("RewardCoins", 0),
+                tag.getString("RewardLoot").map(Identifier::tryParse));
         return d;
     }
 }

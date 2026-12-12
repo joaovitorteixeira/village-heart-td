@@ -2,6 +2,7 @@ package dev.jvthecoder.tdcore.unit.goal;
 
 import dev.jvthecoder.tdcore.stat.StatType;
 import dev.jvthecoder.tdcore.unit.UnitEntity;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
@@ -28,7 +29,7 @@ public class UnitMeleeAttackGoal extends MeleeAttackGoal {
         if (unit.isWithinMeleeAttackRange(target) && unit.getSensing().hasLineOfSight(target)) {
             nextAttackTick = now + attackIntervalTicks();
             unit.swing(InteractionHand.MAIN_HAND);
-            unit.doHurtTarget(target);
+            unit.doHurtTarget((ServerLevel) unit.level(), target);
         }
     }
 

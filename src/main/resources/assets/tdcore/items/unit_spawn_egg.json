@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "tdcore:item/unit_spawn_egg"
+  }
+}

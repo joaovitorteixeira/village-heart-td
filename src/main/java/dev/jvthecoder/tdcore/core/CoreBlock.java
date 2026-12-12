@@ -59,7 +59,7 @@ public class CoreBlock extends BaseEntityBlock {
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide ? null : createTickerHelper(type, TdRegistries.CORE_BE.get(), CoreBlockEntity::serverTick);
+        return level.isClientSide() ? null : createTickerHelper(type, TdRegistries.CORE_BE.get(), CoreBlockEntity::serverTick);
     }
 
     // ---- One Core per world, locked once the run starts --------------------------------------
@@ -87,14 +87,6 @@ public class CoreBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock()) && level instanceof ServerLevel serverLevel) {
-            WaveDirector.get(serverLevel.getServer()).onCoreRemoved(serverLevel, pos);
-        }
-        super.onRemove(state, level, pos, newState, movedByPiston);
-    }
-
-    @Override
     protected float getDestroyProgress(BlockState state, Player player, BlockGetter level, BlockPos pos) {
         return isLocked(player) ? 0.0F : super.getDestroyProgress(state, player, level, pos);
     }
@@ -102,9 +94,9 @@ public class CoreBlock extends BaseEntityBlock {
     /** Server: asks the director. Client: uses the last HUD sync, so mining shows no progress. */
     public static boolean isLocked(Player player) {
         if (player instanceof ServerPlayer serverPlayer) {
-            return WaveDirector.get(serverPlayer.server).isCoreLocked();
+            return WaveDirector.get(serverPlayer.level().getServer()).isCoreLocked();
         }
-        if (player.level().isClientSide) {
+        if (player.level().isClientSide()) {
             WaveHudPayload hud = TdNetwork.clientHud();
             return hud != null && hud.coreLocked();
         }
@@ -125,7 +117,7 @@ public class CoreBlock extends BaseEntityBlock {
                 player.displayClientMessage(statusMessage(director, core), true);
             }
         }
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        return InteractionResult.SUCCESS;
     }
 
     private static Component statusMessage(WaveDirector director, CoreBlockEntity core) {

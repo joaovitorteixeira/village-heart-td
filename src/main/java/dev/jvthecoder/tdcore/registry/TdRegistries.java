@@ -9,20 +9,20 @@ import dev.jvthecoder.tdcore.wave.SpawnPortalBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.common.DeferredSpawnEggItem;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
@@ -43,29 +43,28 @@ public final class TdRegistries {
 
     // ---- Core --------------------------------------------------------------------------------
 
-    public static final DeferredBlock<CoreBlock> CORE = BLOCKS.register("core", () -> new CoreBlock(
-            BlockBehaviour.Properties.of()
+    public static final DeferredBlock<CoreBlock> CORE = BLOCKS.registerBlock("core", CoreBlock::new,
+            () -> BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_PURPLE)
                     .strength(5.0F, 1200.0F)
                     .lightLevel(state -> 10)
                     .sound(SoundType.AMETHYST)
-                    .pushReaction(PushReaction.BLOCK)));
+                    .pushReaction(PushReaction.BLOCK));
 
     public static final DeferredItem<BlockItem> CORE_ITEM = ITEMS.registerSimpleBlockItem("core", CORE);
 
-    @SuppressWarnings("DataFlowIssue") // the data fixer type is allowed to be null
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CoreBlockEntity>> CORE_BE =
-            BLOCK_ENTITIES.register("core", () -> BlockEntityType.Builder.of(CoreBlockEntity::new, CORE.get()).build(null));
+            BLOCK_ENTITIES.register("core", () -> new BlockEntityType<>(CoreBlockEntity::new, CORE.get()));
 
     // ---- Waves -------------------------------------------------------------------------------
 
-    public static final DeferredBlock<SpawnPortalBlock> SPAWN_PORTAL = BLOCKS.register("spawn_portal", () -> new SpawnPortalBlock(
-            BlockBehaviour.Properties.of()
+    public static final DeferredBlock<SpawnPortalBlock> SPAWN_PORTAL = BLOCKS.registerBlock("spawn_portal", SpawnPortalBlock::new,
+            () -> BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_RED)
                     .strength(5.0F, 1200.0F)
                     .lightLevel(state -> 7)
                     .sound(SoundType.STONE)
-                    .pushReaction(PushReaction.BLOCK)));
+                    .pushReaction(PushReaction.BLOCK));
 
     public static final DeferredItem<BlockItem> SPAWN_PORTAL_ITEM = ITEMS.registerSimpleBlockItem("spawn_portal", SPAWN_PORTAL);
 
@@ -74,19 +73,19 @@ public final class TdRegistries {
             COMPONENTS.registerComponentType("selected_portal",
                     b -> b.persistent(BlockPos.CODEC).networkSynchronized(BlockPos.STREAM_CODEC));
 
-    public static final DeferredItem<PathMarkerItem> PATH_MARKER = ITEMS.register("path_marker",
-            () -> new PathMarkerItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<PathMarkerItem> PATH_MARKER = ITEMS.registerItem("path_marker",
+            PathMarkerItem::new, p -> p.stacksTo(1));
 
     // ---- Units -------------------------------------------------------------------------------
 
     public static final DeferredHolder<EntityType<?>, EntityType<UnitEntity>> UNIT = ENTITIES.register("unit",
-            () -> EntityType.Builder.<UnitEntity>of(UnitEntity::new, MobCategory.CREATURE)
+            key -> EntityType.Builder.<UnitEntity>of(UnitEntity::new, MobCategory.CREATURE)
                     .sized(0.6F, 1.95F)
                     .clientTrackingRange(10)
-                    .build(TdCore.id("unit").toString()));
+                    .build(ResourceKey.create(Registries.ENTITY_TYPE, key)));
 
-    public static final DeferredItem<DeferredSpawnEggItem> UNIT_SPAWN_EGG = ITEMS.register("unit_spawn_egg",
-            () -> new DeferredSpawnEggItem(UNIT, 0x5D4037, 0x7E57C2, new Item.Properties()));
+    public static final DeferredItem<SpawnEggItem> UNIT_SPAWN_EGG = ITEMS.registerItem("unit_spawn_egg",
+            SpawnEggItem::new, p -> p.spawnEgg(UNIT.get()));
 
     // ---- Creative tab ------------------------------------------------------------------------
 

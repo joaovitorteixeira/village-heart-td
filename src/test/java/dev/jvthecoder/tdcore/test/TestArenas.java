@@ -17,15 +17,13 @@ final class TestArenas {
     private TestArenas() {
     }
 
-    /** Lays a stone floor at y=0, makes it night, and force-loads the arena's chunks. */
+    /** Lays a stone floor at y=0 and force-loads the arena's chunks. (Night comes from the test environment.) */
     static void floor(GameTestHelper helper, int size) {
         for (int x = 0; x < size; x++) {
             for (int z = 0; z < size; z++) {
                 helper.setBlock(x, 0, z, Blocks.STONE);
             }
         }
-        // Night, so zombies don't burn in the sun and end the test for the wrong reason.
-        helper.setNight();
         // The test server has no players, and a level with no players and no forced chunks stops
         // ticking entities after 300 ticks. Force-load the arena so longer tests keep running.
         BlockPos a = helper.absolutePos(BlockPos.ZERO);

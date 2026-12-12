@@ -144,7 +144,7 @@ public class FollowLaneGoal extends Goal {
     // ---- Breaking blocked lanes --------------------------------------------------------------
 
     private void startDigging(BlockPos dest) {
-        Direction facing = Direction.getNearest(dest.getX() + 0.5 - mob.getX(), 0, dest.getZ() + 0.5 - mob.getZ());
+        Direction facing = Direction.getApproximateNearest(dest.getX() + 0.5 - mob.getX(), 0, dest.getZ() + 0.5 - mob.getZ());
         BlockPos feet = mob.blockPosition().relative(facing);
         for (BlockPos candidate : new BlockPos[]{feet, feet.above(), feet.above(2)}) {
             if (canBreak(candidate)) {

@@ -53,11 +53,9 @@ public class SpawnPortalBlock extends Block {
     }
 
     @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock()) && level instanceof ServerLevel serverLevel) {
-            WaveDirector.get(serverLevel.getServer()).removePortal(pos);
-        }
-        super.onRemove(state, level, pos, newState, movedByPiston);
+    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
+        WaveDirector.get(level.getServer()).removePortal(pos);
+        super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
     }
 
     @Override
@@ -65,7 +63,7 @@ public class SpawnPortalBlock extends Block {
         if (level instanceof ServerLevel serverLevel) {
             player.displayClientMessage(statusMessage(WaveDirector.get(serverLevel.getServer()), pos), false);
         }
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        return InteractionResult.SUCCESS;
     }
 
     private static Component statusMessage(WaveDirector director, BlockPos pos) {

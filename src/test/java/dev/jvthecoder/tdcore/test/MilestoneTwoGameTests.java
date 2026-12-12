@@ -13,21 +13,19 @@ import dev.jvthecoder.tdcore.wave.WaveModifier;
 import dev.jvthecoder.tdcore.wave.WaveState;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.network.connection.ConnectionType;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -41,14 +39,12 @@ import java.util.UUID;
  * The gate is {@link #tenRoundsPlayEndToEnd}. Each test runs in its own batch, since the
  * Wave Director is one per world.
  */
-@GameTestHolder(TdCore.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class MilestoneTwoGameTests {
     private static final int SIZE = 31;
     private static final BlockPos CORE = new BlockPos(15, 1, 26);
     private static final BlockPos PORTAL = new BlockPos(15, 1, 3);
 
-    private MilestoneTwoGameTests() {
+    MilestoneTwoGameTests() {
     }
 
     // ---- The gate ------------------------------------------------------------------------------
@@ -58,7 +54,6 @@ public final class MilestoneTwoGameTests {
      * the Portal, rolls modifiers from round 5, and is cleared, paid and followed by Preparation.
      * Mobs are killed as they appear, so this checks the round loop, not combat balance.
      */
-    @GameTest(template = TestArenas.ARENA_LARGE, timeoutTicks = 30000, batch = "m2_ten_rounds")
     public static void tenRoundsPlayEndToEnd(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         WaveDirector director = setUp(helper);
@@ -84,7 +79,7 @@ public final class MilestoneTwoGameTests {
                         helper.fail("Round " + round + " mob spawned away from the Portal at " + mob.position());
                     }
                 }
-                mob.kill(); // the "defense"
+                mob.kill(helper.getLevel()); // the "defense"
             }
         });
 
@@ -117,10 +112,9 @@ public final class MilestoneTwoGameTests {
     // ---- Lanes ---------------------------------------------------------------------------------
 
     /** A wave mob walks its lane's waypoints in order (not straight to the Core), then damages the Core. */
-    @GameTest(template = TestArenas.ARENA_LARGE, timeoutTicks = 1500, batch = "m2_lane")
     public static void mobFollowsLaneThenHitsCore(GameTestHelper helper) {
         WaveDirector director = setUp(helper);
-        CoreBlockEntity core = helper.getBlockEntity(CORE);
+        CoreBlockEntity core = helper.getBlockEntity(CORE, CoreBlockEntity.class);
         BlockPos first = new BlockPos(4, 1, 8);
         BlockPos second = new BlockPos(4, 1, 20);
         director.addWaypoint(helper.absolutePos(PORTAL), helper.absolutePos(first));
@@ -148,10 +142,9 @@ public final class MilestoneTwoGameTests {
     }
 
     /** A wall across the lane slows mobs but can't seal the Core: they break through and reach it. */
-    @GameTest(template = TestArenas.ARENA_LARGE, timeoutTicks = 2400, batch = "m2_wall")
     public static void mobsBreakThroughWalls(GameTestHelper helper) {
         WaveDirector director = setUp(helper);
-        CoreBlockEntity core = helper.getBlockEntity(CORE);
+        CoreBlockEntity core = helper.getBlockEntity(CORE, CoreBlockEntity.class);
         TestArenas.border(helper, SIZE, 4, Blocks.BEDROCK);
         for (int x = 1; x < SIZE - 1; x++) {
             for (int y = 1; y <= 3; y++) {
@@ -174,7 +167,6 @@ public final class MilestoneTwoGameTests {
     // ---- Rules -----------------------------------------------------------------------------------
 
     /** One Core per world, Portals keep their distance, the Core locks once round 1 starts, Portals open by round. */
-    @GameTest(template = TestArenas.ARENA_LARGE, batch = "m2_rules")
     public static void placementAndLockRules(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         WaveDirector director = setUp(helper);
@@ -201,7 +193,6 @@ public final class MilestoneTwoGameTests {
     }
 
     /** Scaling follows the design doc formulas, and modifiers change the mob's attributes. */
-    @GameTest(template = TestArenas.ARENA_LARGE, batch = "m2_scaling")
     public static void scalingAndModifiers(GameTestHelper helper) {
         setUp(helper);
         // count = floor(c0 * (1 + 0.15 r) * (1 + 0.5 (p - 1)))
@@ -233,11 +224,10 @@ public final class MilestoneTwoGameTests {
     // ---- Defeat and saving -------------------------------------------------------------------------
 
     /** When the Core falls the wave is cleared and the run ends; a new Core starts a new run. */
-    @GameTest(template = TestArenas.ARENA_LARGE, timeoutTicks = 600, batch = "m2_defeat")
     public static void defeatEndsRunAndClearsWave(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         WaveDirector director = setUp(helper);
-        CoreBlockEntity core = helper.getBlockEntity(CORE);
+        CoreBlockEntity core = helper.getBlockEntity(CORE, CoreBlockEntity.class);
         director.setNextRound(level.getServer(), 3, 1);
 
         helper.runAfterDelay(120, () -> {
@@ -259,19 +249,18 @@ public final class MilestoneTwoGameTests {
     }
 
     /** With RESTART_ROUND, the Core comes back with half HP and the lost round is fought again. */
-    @GameTest(template = TestArenas.ARENA_LARGE, timeoutTicks = 600, batch = "m2_restart")
     public static void defeatRestartsRoundWhenConfigured(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         WaveDirector director = setUp(helper);
         TdConfig.DEFEAT_MODE.set(TdConfig.DefeatMode.RESTART_ROUND);
-        CoreBlockEntity core = helper.getBlockEntity(CORE);
+        CoreBlockEntity core = helper.getBlockEntity(CORE, CoreBlockEntity.class);
         director.setNextRound(level.getServer(), 4, 1);
 
         helper.runAfterDelay(40, () -> {
             helper.assertTrue(director.getState() == WaveState.COMBAT && director.getRound() == 4, "Round 4 didn't start");
             core.damage(level, core.getBlockPos(), core.getMaxHealth());
             helper.runAfterDelay(3, () -> {
-                CoreBlockEntity restored = helper.getBlockEntity(CORE);
+                CoreBlockEntity restored = helper.getBlockEntity(CORE, CoreBlockEntity.class);
                 helper.assertTrue(restored.getHealth() == restored.getMaxHealth() / 2, "Core restored with " + restored.getHealth() + " HP");
                 helper.assertTrue(director.getState() == WaveState.PREPARATION && director.getRound() + 1 == 4, "Round 4 isn't next");
                 TdConfig.DEFEAT_MODE.set(TdConfig.DefeatMode.END_RUN);
@@ -282,7 +271,6 @@ public final class MilestoneTwoGameTests {
     }
 
     /** A mid-round save and reload keeps the round, the queue, the live mobs and every lane. */
-    @GameTest(template = TestArenas.ARENA_LARGE, timeoutTicks = 400, batch = "m2_save")
     public static void directorSurvivesSaveAndLoad(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         WaveDirector director = setUp(helper);
@@ -290,8 +278,8 @@ public final class MilestoneTwoGameTests {
         director.setNextRound(level.getServer(), 7, 1);
 
         helper.runAfterDelay(30, () -> {
-            CompoundTag saved = director.save(new CompoundTag(), level.registryAccess());
-            WaveDirector copy = WaveDirector.load(saved, level.registryAccess());
+            CompoundTag saved = director.save(new CompoundTag());
+            WaveDirector copy = WaveDirector.load(saved);
             helper.assertTrue(copy.getState() == WaveState.COMBAT && copy.getRound() == 7, "State or round lost");
             helper.assertTrue(copy.getLiveMobCount() == director.getLiveMobCount() && copy.getLiveMobCount() > 0, "Live mobs lost");
             helper.assertTrue(copy.getWaveTotal() == director.getWaveTotal(), "Wave total lost");
@@ -305,7 +293,6 @@ public final class MilestoneTwoGameTests {
     }
 
     /** The HUD packet encodes and decodes to the same values (the test server has no players to send it to). */
-    @GameTest(template = TestArenas.ARENA, batch = "m2_hud")
     public static void hudPayloadRoundTrip(GameTestHelper helper) {
         WaveHudPayload sent = new WaveHudPayload(WaveState.COMBAT, 7, 123, 18, 40,
                 List.of("armored", "swift"), 150, 200, true);
@@ -333,10 +320,10 @@ public final class MilestoneTwoGameTests {
     /** Spawns a mob on the Portal as the Wave Director would. */
     private static <T extends Mob> T spawnWaveMob(GameTestHelper helper, EntityType<T> type, int round, List<WaveModifier> modifiers) {
         ServerLevel level = helper.getLevel();
-        T mob = type.create(level);
+        T mob = type.create(level, EntitySpawnReason.EVENT);
         helper.assertTrue(mob != null, "Could not create " + type);
         BlockPos at = helper.absolutePos(PORTAL.above());
-        mob.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0F, 0.0F);
+        mob.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0F, 0.0F);
         WaveMobs.prepare(mob, round, helper.absolutePos(PORTAL), 0, modifiers, false);
         level.addFreshEntity(mob);
         return mob;

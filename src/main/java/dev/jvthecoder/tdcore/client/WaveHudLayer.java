@@ -8,7 +8,7 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.LayeredDraw;
+import net.neoforged.neoforge.client.gui.GuiLayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
@@ -16,7 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Top-left panel: round, phase, countdown or mobs left, wave modifiers and Core HP. */
-public final class WaveHudLayer implements LayeredDraw.Layer {
+public final class WaveHudLayer implements GuiLayer {
     private static final int MARGIN = 6;
     private static final int LINE = 11;
     private static final int BACKGROUND = 0x80000000;

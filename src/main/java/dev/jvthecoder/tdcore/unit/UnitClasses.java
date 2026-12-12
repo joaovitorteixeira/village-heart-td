@@ -2,7 +2,7 @@ package dev.jvthecoder.tdcore.unit;
 
 import dev.jvthecoder.tdcore.TdCore;
 import dev.jvthecoder.tdcore.stat.StatType;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.Nullable;
@@ -12,7 +12,7 @@ import java.util.Map;
 
 /** Built-in unit classes. Starting values: tune them in playtests. */
 public final class UnitClasses {
-    private static final Map<ResourceLocation, UnitClass> BY_ID = new LinkedHashMap<>();
+    private static final Map<Identifier, UnitClass> BY_ID = new LinkedHashMap<>();
 
     /** Cheap frontline blocker that guards a point with a sword. */
     public static final UnitClass MILITIA = register(new UnitClass(
@@ -40,7 +40,7 @@ public final class UnitClasses {
     }
 
     @Nullable
-    public static UnitClass get(@Nullable ResourceLocation id) {
+    public static UnitClass get(@Nullable Identifier id) {
         return id == null ? null : BY_ID.get(id);
     }
 }
