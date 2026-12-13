@@ -20,7 +20,8 @@ import java.util.Optional;
  *   "rounds": [7],
  *   "groups": [
  *     { "entity": "minecraft:zombie", "count": 12, "burst": 4, "interval_ticks": 100 },
- *     { "entity": "minecraft:witch", "count": 2, "delay_ticks": 600 }
+ *     { "entity": "minecraft:witch", "count": 2, "delay_ticks": 600 },
+ *     { "role": "tdcore:digger", "count": 3, "delay_ticks": 200 }
  *   ],
  *   "modifier_rolls": 1,
  *   "reward": { "coins": 40, "loot_table": "tdcore:rewards/tier1" }
@@ -44,15 +45,22 @@ public record WaveDefinition(
             Reward.CODEC.optionalFieldOf("reward", Reward.NONE).forGetter(WaveDefinition::reward)
     ).apply(i, WaveDefinition::new));
 
-    /** A group of one mob type, released in bursts. */
-    public record SpawnGroup(EntityType<?> entity, int count, int burst, int intervalTicks, int delayTicks) {
-        public static final Codec<SpawnGroup> CODEC = RecordCodecBuilder.create(i -> i.group(
-                BuiltInRegistries.ENTITY_TYPE.byNameCodec().fieldOf("entity").forGetter(SpawnGroup::entity),
+    /**
+     * A group of one mob type, released in bursts. With a {@code role} (an enemy role id), every mob of the
+     * group has that role; {@code entity} can then be left out to use the role's default mob.
+     */
+    public record SpawnGroup(Optional<EntityType<?>> entity, Optional<ResourceLocation> role, int count, int burst,
+                             int intervalTicks, int delayTicks) {
+        public static final Codec<SpawnGroup> CODEC = RecordCodecBuilder.<SpawnGroup>create(i -> i.group(
+                BuiltInRegistries.ENTITY_TYPE.byNameCodec().optionalFieldOf("entity").forGetter(SpawnGroup::entity),
+                ResourceLocation.CODEC.optionalFieldOf("role").forGetter(SpawnGroup::role),
                 ExtraCodecs.POSITIVE_INT.fieldOf("count").forGetter(SpawnGroup::count),
                 ExtraCodecs.POSITIVE_INT.optionalFieldOf("burst", 1).forGetter(SpawnGroup::burst),
                 ExtraCodecs.POSITIVE_INT.optionalFieldOf("interval_ticks", 100).forGetter(SpawnGroup::intervalTicks),
                 ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("delay_ticks", 0).forGetter(SpawnGroup::delayTicks)
-        ).apply(i, SpawnGroup::new));
+        ).apply(i, SpawnGroup::new)).validate(g -> g.entity().isPresent() || g.role().isPresent()
+                ? com.mojang.serialization.DataResult.success(g)
+                : com.mojang.serialization.DataResult.error(() -> "A wave group needs an entity, a role, or both"));
     }
 
     /** Given to every participating player when the round is cleared. */

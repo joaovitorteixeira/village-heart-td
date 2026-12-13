@@ -1,0 +1,22 @@
+{
+  "entity": "minecraft:witch",
+  "applies_to": [
+    "minecraft:witch"
+  ],
+  "unlock_round": 11,
+  "weight": 5,
+  "name_color": "dark_purple",
+  "equipment": {
+    "mainhand": [
+      "minecraft:wither_rose"
+    ]
+  },
+  "behaviors": [
+    {
+      "type": "tdcore:drain",
+      "radius": 10,
+      "amount": 15,
+      "interval_ticks": 40
+    }
+  ]
+}

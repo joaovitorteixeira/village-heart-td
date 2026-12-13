@@ -1,0 +1,75 @@
+{
+  "entity": "minecraft:zombie",
+  "applies_to": [
+    "minecraft:zombie",
+    "minecraft:husk",
+    "minecraft:vindicator"
+  ],
+  "unlock_round": 4,
+  "weight": 8,
+  "name_color": "dark_red",
+  "attributes": [
+    {
+      "attribute": "minecraft:generic.max_health",
+      "amount": 2.0,
+      "operation": "add_multiplied_total"
+    },
+    {
+      "attribute": "minecraft:generic.movement_speed",
+      "amount": -0.2,
+      "operation": "add_multiplied_base"
+    },
+    {
+      "attribute": "minecraft:generic.knockback_resistance",
+      "amount": 1.0,
+      "operation": "add_value"
+    }
+  ],
+  "equipment": {
+    "mainhand": [
+      "minecraft:wooden_sword",
+      "minecraft:stone_sword",
+      "minecraft:iron_sword",
+      "minecraft:diamond_sword",
+      "minecraft:netherite_sword"
+    ],
+    "offhand": [
+      "minecraft:shield"
+    ],
+    "head": [
+      "minecraft:leather_helmet",
+      "minecraft:chainmail_helmet",
+      "minecraft:iron_helmet",
+      "minecraft:diamond_helmet",
+      "minecraft:netherite_helmet"
+    ],
+    "chest": [
+      "minecraft:leather_chestplate",
+      "minecraft:chainmail_chestplate",
+      "minecraft:iron_chestplate",
+      "minecraft:diamond_chestplate",
+      "minecraft:netherite_chestplate"
+    ],
+    "legs": [
+      "minecraft:leather_leggings",
+      "minecraft:chainmail_leggings",
+      "minecraft:iron_leggings",
+      "minecraft:diamond_leggings",
+      "minecraft:netherite_leggings"
+    ],
+    "feet": [
+      "minecraft:leather_boots",
+      "minecraft:chainmail_boots",
+      "minecraft:iron_boots",
+      "minecraft:diamond_boots",
+      "minecraft:netherite_boots"
+    ]
+  },
+  "behaviors": [
+    {
+      "type": "tdcore:tank",
+      "block_chance": 0.5,
+      "taunt_radius": 8
+    }
+  ]
+}

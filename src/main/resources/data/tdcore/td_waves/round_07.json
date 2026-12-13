@@ -21,6 +21,20 @@
       "burst": 1,
       "interval_ticks": 100,
       "delay_ticks": 600
+    },
+    {
+      "role": "tdcore:shaman",
+      "count": 1,
+      "burst": 1,
+      "interval_ticks": 100,
+      "delay_ticks": 400
+    },
+    {
+      "role": "tdcore:runner",
+      "count": 3,
+      "burst": 3,
+      "interval_ticks": 200,
+      "delay_ticks": 100
     }
   ],
   "modifier_rolls": 1,

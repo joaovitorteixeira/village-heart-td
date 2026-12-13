@@ -4,7 +4,7 @@ Defend the **Heart of the Village** from rounds of monsters. Build lanes, train 
 them along the path and keep the Heart alive as long as you can.
 
 > This guide is for players. Modpack and mod developers: see the [developer README](../README.md).
-> It describes version **0.3.3** (Milestone 3). Things marked *coming later* don't exist yet.
+> It describes version **0.4.0** (Milestone 3, with enemy roles). Things marked *coming later* don't exist yet.
 
 ## Start here
 
@@ -14,6 +14,7 @@ them along the path and keep the Heart alive as long as you can.
 
 - [The Heart of the Village](heart.md): what you protect and how you lose.
 - [Waves and rounds](waves.md): phases, Spawn Portals, lanes, scaling, wave modifiers and rewards.
+- [Enemy roles](enemies.md): Diggers, Brutes, Warp Mages and the other special monsters, and how to beat them.
 - [Units](units.md): Recruits, stats, levels, posts, resources and how units fight.
 - [Barracks and training](barracks.md): housing units and turning Recruits into classes.
 

@@ -35,7 +35,7 @@ public class CoreBlockEntity extends BlockEntity {
     public static final int DEFAULT_MAX_HEALTH = 200;
     private static final double BOSS_BAR_RANGE = 48.0;
     private static final double LURE_RANGE = 32.0;
-    private static final double CONTACT_RANGE = 1.0;
+    public static final double CONTACT_RANGE = 1.0;
     private static final double FALLBACK_MONSTER_DAMAGE = 2.0;
 
     private int maxHealth = DEFAULT_MAX_HEALTH;
@@ -65,6 +65,11 @@ public class CoreBlockEntity extends BlockEntity {
         if (time % 40 == 0) {
             core.lureMonsters(serverLevel, pos);
         }
+    }
+
+    /** True if this mob is close enough to the Core at {@code pos} to damage it. */
+    public static boolean isTouching(net.minecraft.world.entity.Entity mob, BlockPos pos) {
+        return mob.getBoundingBox().intersects(new AABB(pos).inflate(CONTACT_RANGE));
     }
 
     private void takeContactDamage(ServerLevel level, BlockPos pos) {

@@ -1,0 +1,35 @@
+{
+  "entity": "minecraft:zombie",
+  "applies_to": [
+    "minecraft:zombie",
+    "minecraft:husk",
+    "minecraft:vindicator"
+  ],
+  "unlock_round": 3,
+  "weight": 12,
+  "name_color": "gold",
+  "attributes": [
+    {
+      "attribute": "minecraft:generic.max_health",
+      "amount": -0.2,
+      "operation": "add_multiplied_total"
+    }
+  ],
+  "equipment": {
+    "mainhand": [
+      "minecraft:wooden_pickaxe",
+      "minecraft:stone_pickaxe",
+      "minecraft:iron_pickaxe",
+      "minecraft:diamond_pickaxe",
+      "minecraft:netherite_pickaxe"
+    ],
+    "head": [
+      "minecraft:leather_helmet"
+    ]
+  },
+  "behaviors": [
+    {
+      "type": "tdcore:dig"
+    }
+  ]
+}

@@ -16,10 +16,11 @@ import java.util.List;
  * @param round       the round being fought, or the next one during Preparation
  * @param ticksLeft   Preparation countdown
  * @param mobsLeft    live plus queued wave mobs
+ * @param roles       enemy role ids seen this round (Combat only)
  * @param coreLocked  the Core can no longer be mined (first round has started)
  */
 public record WaveHudPayload(WaveState state, int round, int ticksLeft, int mobsLeft, int mobsTotal,
-                             List<String> modifiers, int coreHealth, int coreMaxHealth, boolean coreLocked)
+                             List<String> modifiers, List<String> roles, int coreHealth, int coreMaxHealth, boolean coreLocked)
         implements CustomPacketPayload {
 
     public static final Type<WaveHudPayload> TYPE = new Type<>(TdCore.id("wave_hud"));
@@ -34,6 +35,7 @@ public record WaveHudPayload(WaveState state, int round, int ticksLeft, int mobs
         buf.writeVarInt(mobsLeft);
         buf.writeVarInt(mobsTotal);
         buf.writeCollection(modifiers, FriendlyByteBuf::writeUtf);
+        buf.writeCollection(roles, FriendlyByteBuf::writeUtf);
         buf.writeVarInt(coreHealth);
         buf.writeVarInt(coreMaxHealth);
         buf.writeBoolean(coreLocked);
@@ -41,7 +43,7 @@ public record WaveHudPayload(WaveState state, int round, int ticksLeft, int mobs
 
     private static WaveHudPayload read(FriendlyByteBuf buf) {
         return new WaveHudPayload(buf.readEnum(WaveState.class), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
-                buf.readVarInt(), buf.readList(FriendlyByteBuf::readUtf), buf.readVarInt(), buf.readVarInt(), buf.readBoolean());
+                buf.readVarInt(), buf.readList(FriendlyByteBuf::readUtf), buf.readList(FriendlyByteBuf::readUtf), buf.readVarInt(), buf.readVarInt(), buf.readBoolean());
     }
 
     @Override

@@ -3,7 +3,11 @@ package dev.jvthecoder.tdcore.wave;
 import dev.jvthecoder.tdcore.TdCore;
 import dev.jvthecoder.tdcore.config.TdConfig;
 import dev.jvthecoder.tdcore.unit.UnitEntity;
+import dev.jvthecoder.tdcore.api.EnemyBehavior;
 import dev.jvthecoder.tdcore.wave.goal.FollowLaneGoal;
+import dev.jvthecoder.tdcore.wave.role.EnemyRole;
+import dev.jvthecoder.tdcore.wave.role.EnemyRoles;
+import dev.jvthecoder.tdcore.wave.role.GearTier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.nbt.CompoundTag;
@@ -14,7 +18,14 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.RangedAttackMob;
+import net.minecraft.world.entity.monster.SpellcasterIllager;
+import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.entity.monster.Witch;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -37,6 +48,7 @@ public final class WaveMobs {
     private static final ResourceLocation SWIFT = TdCore.id("wave_swift");
     /** Share of a Sappers wave that goes for units and walls first. */
     private static final float SAPPER_CHANCE = 0.25F;
+    private static final int REGEAR_TICKS = 40;
 
     private WaveMobs() {
     }
@@ -47,6 +59,12 @@ public final class WaveMobs {
      */
     public static void prepare(Mob mob, int round, @Nullable BlockPos portal, int waypoint,
                                List<WaveModifier> modifiers, boolean splitChild) {
+        prepare(mob, round, portal, waypoint, modifiers, splitChild, null);
+    }
+
+    /** As above, and gives the mob an enemy role: its gear, stats, name and behaviours. */
+    public static void prepare(Mob mob, int round, @Nullable BlockPos portal, int waypoint,
+                               List<WaveModifier> modifiers, boolean splitChild, @Nullable EnemyRole role) {
         CompoundTag data = new CompoundTag();
         data.putInt("Round", round);
         if (portal != null) {
@@ -58,6 +76,9 @@ public final class WaveMobs {
         data.put("Modifiers", mods);
         data.putBoolean("SplitChild", splitChild);
         data.putBoolean("Sapper", modifiers.contains(WaveModifier.SAPPERS) && mob.getRandom().nextFloat() < SAPPER_CHANCE);
+        if (role != null) {
+            data.putString("Role", role.id().toString());
+        }
         mob.getPersistentData().put(TAG, data);
         mob.setPersistenceRequired();
 
@@ -72,7 +93,30 @@ public final class WaveMobs {
         if (modifiers.contains(WaveModifier.REGENERATING)) {
             mob.addEffect(new MobEffectInstance(MobEffects.REGENERATION, MobEffectInstance.INFINITE_DURATION, 0, false, true));
         }
+        if (role != null) {
+            applyRole(mob, role, round);
+        }
         mob.setHealth(mob.getMaxHealth());
+    }
+
+    private static void applyRole(Mob mob, EnemyRole role, int round) {
+        for (EnemyRole.AttributeEntry entry : role.attributes()) {
+            AttributeInstance instance = mob.getAttribute(entry.attribute());
+            if (instance != null) {
+                ResourceLocation id = TdCore.id("role_" + entry.attribute().unwrapKey().map(k -> k.location().getPath()).orElse("attribute"));
+                instance.addOrReplacePermanentModifier(new AttributeModifier(id, entry.amount(), entry.operation()));
+            }
+        }
+        int gearTier = GearTier.forRound(round);
+        for (EquipmentSlot slot : role.equipment().keySet()) {
+            mob.setItemSlot(slot, role.gear(slot, gearTier));
+            mob.setDropChance(slot, 0.0F);
+        }
+        mob.setCustomName(role.displayName());
+        mob.setCustomNameVisible(false);
+        for (EnemyBehavior behavior : role.behaviors()) {
+            behavior.onSpawn(mob, round);
+        }
     }
 
     private static void addMultiplier(Mob mob, Holder<Attribute> attribute, ResourceLocation id, double amount) {
@@ -86,6 +130,52 @@ public final class WaveMobs {
     public static void addGoals(Mob mob) {
         mob.goalSelector.addGoal(3, new FollowLaneGoal(mob));
         mob.targetSelector.addGoal(isSapper(mob) ? 1 : 3, new NearestAttackableTargetGoal<>(mob, UnitEntity.class, true));
+        EnemyRole role = role(mob);
+        if (role != null) {
+            if (!role.removeGoals().isEmpty()) {
+                mob.goalSelector.removeAllGoals(goal -> role.removeGoals().contains(goal.getClass().getSimpleName()));
+            }
+            for (EnemyBehavior behavior : role.behaviors()) {
+                behavior.addGoals(mob);
+            }
+        }
+    }
+
+    /**
+     * True if a wave mob should drop this target: it fights in melee and has no full path to it (the target
+     * is behind a wall or up a tower). Ranged mobs keep shooting over walls. Without this, an archer behind a
+     * wall pulls a digging zombie away from the wall it is breaking, and the zombie just stands there.
+     */
+    public static boolean cannotReach(Mob mob, LivingEntity target) {
+        if (mob instanceof RangedAttackMob || mob instanceof SpellcasterIllager) {
+            return false;
+        }
+        if (mob.distanceToSqr(target) <= 4.0) {
+            return false; // close enough to hit
+        }
+        Path path = mob.getNavigation().createPath(target, 0);
+        return path == null || !path.canReach();
+    }
+
+    /** Every server tick for wave mobs with a role: runs behaviours and gives back hand gear a mob put away. */
+    public static void tickRole(Mob mob) {
+        EnemyRole role = role(mob);
+        if (role == null) {
+            return;
+        }
+        for (EnemyBehavior behavior : role.behaviors()) {
+            behavior.tick(mob);
+        }
+        if (mob.tickCount % REGEAR_TICKS == 0 && !mob.isUsingItem() && !(mob instanceof Witch witch && witch.isDrinkingPotion())) {
+            int gearTier = GearTier.forRound(round(mob));
+            for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND}) {
+                ItemStack gear = role.gear(slot, gearTier);
+                if (!gear.isEmpty() && mob.getItemBySlot(slot).isEmpty()) {
+                    mob.setItemSlot(slot, gear);
+                    mob.setDropChance(slot, 0.0F);
+                }
+            }
+        }
     }
 
     // ---- Reading the tag ---------------------------------------------------------------------
@@ -138,5 +228,25 @@ public final class WaveMobs {
 
     public static boolean isSplitChild(Entity entity) {
         return data(entity).getBoolean("SplitChild");
+    }
+
+    /** The mob's enemy role, or null for a plain wave mob (or a role removed by a data pack reload). */
+    @Nullable
+    public static EnemyRole role(Entity entity) {
+        if (!isWaveMob(entity)) {
+            return null;
+        }
+        CompoundTag data = data(entity);
+        return data.contains("Role") ? EnemyRoles.get(ResourceLocation.tryParse(data.getString("Role"))) : null;
+    }
+
+    public static boolean hasBehavior(Entity entity, Class<? extends EnemyBehavior> type) {
+        EnemyRole role = role(entity);
+        return role != null && role.behaviors().stream().anyMatch(type::isInstance);
+    }
+
+    /** The saved wave tag, where behaviours keep per-mob state (cooldowns, fuses). Only call on wave mobs. */
+    public static CompoundTag roleData(Entity entity) {
+        return data(entity);
     }
 }

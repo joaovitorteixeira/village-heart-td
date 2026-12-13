@@ -25,7 +25,7 @@
   "message.tdcore.defeat_restart": "A rodada %s foi perdida. O Coração volta enfraquecido e a rodada recomeça.",
   "message.tdcore.portal_needs_core": "Coloque o Coração da Vila antes de qualquer Portal de Invasão.",
   "message.tdcore.portal_wrong_dimension": "Portais de Invasão precisam estar na mesma dimensão do Coração da Vila.",
-  "message.tdcore.portal_too_close": "Perto demais do Coração da Vila: Portais precisam de pelo menos %s blocos.",
+  "message.tdcore.portal_too_close": "Perto demais do Coração da Vila em %s (a %s blocos): Portais precisam de pelo menos %s blocos.",
   "message.tdcore.portal_status": "Portal de Invasão: %s pontos. %s",
   "message.tdcore.portal_opens": "Abre na rodada %s.",
   "message.tdcore.portal_never_opens": "Nunca abre (mais Portais do que rodadas de liberação).",
@@ -86,5 +86,15 @@
   "message.tdcore.turret_stats": "Dano %s, alcance %s, velocidade do disparo %s blocos/s, %s disparos/s",
   "message.tdcore.training_kit_incomplete": "Guardado. Entregue o resto do kit de uma classe para começar o treino: %s",
   "message.tdcore.training_switched": "Kit completo: agora treinando como %s (%ss no Quartel)",
-  "message.tdcore.unit_takes_item": "%s agora usa %s"
+  "message.tdcore.unit_takes_item": "%s agora usa %s",
+  "message.tdcore.round_roles": "Classes:",
+  "enemy_role.tdcore.runner": "Corredor",
+  "enemy_role.tdcore.digger": "Escavador",
+  "enemy_role.tdcore.brute": "Brutamontes",
+  "enemy_role.tdcore.captain": "Capitão",
+  "enemy_role.tdcore.warp_mage": "Mago Teleportador",
+  "enemy_role.tdcore.sniper": "Atirador",
+  "enemy_role.tdcore.shaman": "Xamã",
+  "enemy_role.tdcore.demolisher": "Demolidor",
+  "enemy_role.tdcore.hexer": "Feiticeiro"
 }

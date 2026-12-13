@@ -27,6 +27,20 @@
       "burst": 1,
       "interval_ticks": 100,
       "delay_ticks": 600
+    },
+    {
+      "role": "tdcore:digger",
+      "count": 2,
+      "burst": 1,
+      "interval_ticks": 160,
+      "delay_ticks": 200
+    },
+    {
+      "role": "tdcore:brute",
+      "count": 1,
+      "burst": 1,
+      "interval_ticks": 100,
+      "delay_ticks": 400
     }
   ],
   "modifier_rolls": 1,

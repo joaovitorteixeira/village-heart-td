@@ -1,0 +1,32 @@
+{
+  "entity": "minecraft:zombie",
+  "applies_to": [
+    "minecraft:zombie",
+    "minecraft:husk"
+  ],
+  "unlock_round": 2,
+  "weight": 12,
+  "name_color": "aqua",
+  "attributes": [
+    {
+      "attribute": "minecraft:generic.movement_speed",
+      "amount": 0.6,
+      "operation": "add_multiplied_base"
+    },
+    {
+      "attribute": "minecraft:generic.max_health",
+      "amount": -0.5,
+      "operation": "add_multiplied_total"
+    }
+  ],
+  "equipment": {
+    "feet": [
+      "minecraft:leather_boots"
+    ]
+  },
+  "behaviors": [
+    {
+      "type": "tdcore:rush"
+    }
+  ]
+}

@@ -258,12 +258,36 @@ public final class MilestoneTwoGameTests {
         helper.assertTrue(WaveDefinitions.tierOf(5) == 1 && WaveDefinitions.tierOf(6) == 2
                 && WaveDefinitions.tierOf(20) == 3 && WaveDefinitions.tierOf(21) == 4, "Tier boundaries");
         // Rounds past the hand-written ones fall back to their tier template.
-        helper.assertTrue(WaveDefinitions.forRound(15).groups().size() == 5, "Round 15 should use the tier 3 template");
+        helper.assertTrue(WaveDefinitions.forRound(15).templateTier().orElse(0) == 3, "Round 15 should use the tier 3 template");
         WaveDirector.get(helper.getLevel().getServer()).reset(helper.getLevel().getServer());
         helper.succeed();
     }
 
     // ---- Defeat and saving -------------------------------------------------------------------------
+
+    /** After a defeat, a new Heart can go anywhere, and Portal distance is measured from the new one. */
+    @GameTest(template = TestArenas.ARENA_LARGE, batch = "m2_replace_core")
+    public static void newHeartAfterDefeatMovesPortalRule(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        WaveDirector director = setUp(helper);
+        CoreBlockEntity core = helper.getBlockEntity(CORE);
+        core.damage(level, core.getBlockPos(), core.getMaxHealth());
+        helper.assertTrue(director.getState() == WaveState.DEFEAT, "Not in DEFEAT after the Heart fell");
+        BlockPos newCore = new BlockPos(3, 1, 15);
+        helper.assertTrue(director.canPlaceCore(level, helper.absolutePos(newCore)), "A new Heart was refused after defeat");
+        helper.setBlock(newCore, TdRegistries.CORE.get());
+        director.setCore(level, helper.absolutePos(newCore));
+        helper.assertTrue(helper.absolutePos(newCore).equals(director.getCorePos()), "Director still has the old Heart");
+        TdConfig.PORTAL_MIN_DISTANCE.set(10);
+        // 4 blocks from the old Heart, 23 from the new one: allowed.
+        helper.assertTrue(director.portalPlacementProblem(level, helper.absolutePos(new BlockPos(26, 1, 24))) == null,
+                "Portal far from the new Heart was refused (measured from the old one?)");
+        helper.assertTrue(director.portalPlacementProblem(level, helper.absolutePos(new BlockPos(6, 1, 15))) != null,
+                "Portal 3 blocks from the new Heart was allowed");
+        TdConfig.PORTAL_MIN_DISTANCE.set(0);
+        director.reset(level.getServer());
+        helper.succeed();
+    }
 
     /** When the Core falls the wave is cleared and the run ends; a new Core starts a new run. */
     @GameTest(template = TestArenas.ARENA_LARGE, timeoutTicks = 600, batch = "m2_defeat")
@@ -341,7 +365,7 @@ public final class MilestoneTwoGameTests {
     @GameTest(template = TestArenas.ARENA, batch = "m2_hud")
     public static void hudPayloadRoundTrip(GameTestHelper helper) {
         WaveHudPayload sent = new WaveHudPayload(WaveState.COMBAT, 7, 123, 18, 40,
-                List.of("armored", "swift"), 150, 200, true);
+                List.of("armored", "swift"), List.of("tdcore:digger", "tdcore:brute"), 150, 200, true);
         RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess(), ConnectionType.NEOFORGE);
         WaveHudPayload.STREAM_CODEC.encode(buf, sent);
         WaveHudPayload received = WaveHudPayload.STREAM_CODEC.decode(buf);

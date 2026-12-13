@@ -1,9 +1,12 @@
 package dev.jvthecoder.tdcore.wave.goal;
 
+import dev.jvthecoder.tdcore.api.EnemyBehavior;
 import dev.jvthecoder.tdcore.config.TdConfig;
+import dev.jvthecoder.tdcore.core.CoreBlockEntity;
 import dev.jvthecoder.tdcore.registry.TdRegistries;
 import dev.jvthecoder.tdcore.wave.WaveDirector;
 import dev.jvthecoder.tdcore.wave.WaveMobs;
+import dev.jvthecoder.tdcore.wave.role.EnemyRole;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -26,16 +29,24 @@ import java.util.List;
 public class FollowLaneGoal extends Goal {
     private static final double WAYPOINT_REACHED = 2.5;
     private static final double CORE_REACHED_SQR = 2.0 * 2.0;
+    /** A mob breaks a block only from this close (blocks from the block's center). */
+    private static final double DIG_REACH = 2.6;
+    /** Within this (squared, horizontal) of the Core, a mob that can't touch it digs its way in. */
+    private static final double CORE_DIG_RANGE_SQR = 3.0 * 3.0;
     private static final int REPATH_TICKS = 40;
     private static final int PROGRESS_CHECK_TICKS = 20;
     /** Moved less than this (squared) between checks counts as no progress. */
-    private static final double STUCK_DISTANCE_SQR = 0.5 * 0.5;
+    private static final double STUCK_DISTANCE = 0.5;
+    /** Wave tag flag: the mob is breaking a block, braced against knockback (see WaveEvents). */
+    public static final String DIGGING = "Digging";
+    private static final double STUCK_DISTANCE_SQR = STUCK_DISTANCE * STUCK_DISTANCE;
 
     private final Mob mob;
     private int repathTicks;
     private int checkTicks;
     private int stuckChecks;
     private Vec3 lastCheckPos = Vec3.ZERO;
+    private double lastCheckDist = Double.MAX_VALUE;
     @Nullable
     private BlockPos digPos;
     private int digTicks;
@@ -48,6 +59,7 @@ public class FollowLaneGoal extends Goal {
 
     @Override
     public boolean canUse() {
+        // A target the mob can't reach (WaveEvents drops those) never stops the lane.
         return mob.getTarget() == null && destination() != null;
     }
 
@@ -67,11 +79,13 @@ public class FollowLaneGoal extends Goal {
         checkTicks = 0;
         stuckChecks = 0;
         lastCheckPos = mob.position();
+        lastCheckDist = Double.MAX_VALUE;
     }
 
     @Override
     public void stop() {
-        stopDigging();
+        // Keep the block being broken and its progress: a mob pulled away for a moment (a hit, a target that
+        // turned out unreachable) picks the same block up where it left off.
         mob.getNavigation().stop();
     }
 
@@ -82,14 +96,23 @@ public class FollowLaneGoal extends Goal {
             return;
         }
         boolean headingForCore = dest.equals(director().getCorePos());
-        if (headingForCore && mob.distanceToSqr(Vec3.atCenterOf(dest)) <= CORE_REACHED_SQR) {
+        if (digPos != null) {
+            tickDigging();
+            return;
+        }
+        if (headingForCore && CoreBlockEntity.isTouching(mob, dest)) {
             // At the Core: stand and let the Core's contact damage do the rest.
             mob.getNavigation().stop();
             mob.getLookControl().setLookAt(Vec3.atCenterOf(dest));
             return;
         }
-        if (digPos != null) {
-            tickDigging();
+        if (headingForCore && nearCore(dest) && TdConfig.MOBS_BREAK_BLOCKS.get() && digTowardCore(dest)) {
+            return;
+        }
+        if (headingForCore && mob.distanceToSqr(Vec3.atCenterOf(dest)) <= CORE_REACHED_SQR) {
+            // Next to the Core but not touching, with nothing to break: stand still rather than circle.
+            mob.getNavigation().stop();
+            mob.getLookControl().setLookAt(Vec3.atCenterOf(dest));
             return;
         }
         if (--repathTicks <= 0 || mob.getNavigation().isDone()) {
@@ -98,12 +121,30 @@ public class FollowLaneGoal extends Goal {
         }
         if (++checkTicks >= PROGRESS_CHECK_TICKS) {
             checkTicks = 0;
-            stuckChecks = mob.position().distanceToSqr(lastCheckPos) < STUCK_DISTANCE_SQR ? stuckChecks + 1 : 0;
+            // Stuck means no progress toward the destination, not "didn't move": a mob knocked back by
+            // arrows and walking forward again moves plenty but gets nowhere.
+            double distNow = Math.sqrt(horizontalDistSqr(dest));
+            boolean moved = mob.position().distanceToSqr(lastCheckPos) >= STUCK_DISTANCE_SQR;
+            boolean closer = lastCheckDist - distNow >= STUCK_DISTANCE;
+            stuckChecks = moved && closer ? 0 : stuckChecks + 1;
+            if (blockedPathEndsHere() && blockAhead(dest) != null) {
+                stuckChecks = Math.max(stuckChecks, 99); // the path itself says the way is shut
+            }
             lastCheckPos = mob.position();
-            // Sappers start breaking walls as soon as they stall; others wait a little longer.
+            lastCheckDist = distNow;
+            // Sappers start breaking walls as soon as they stall; others wait a little longer. A role
+            // (Digger, Warp Mage...) can change the wait and handle the block its own way.
+            EnemyRole role = WaveMobs.role(mob);
             int patience = WaveMobs.isSapper(mob) ? 1 : 2;
-            if (stuckChecks >= patience && TdConfig.MOBS_BREAK_BLOCKS.get()) {
-                startDigging(dest);
+            if (role != null) {
+                patience = Math.max(1, role.lanePatience(patience));
+            }
+            if (stuckChecks >= patience) {
+                if (role != null && role.behaviors().stream().anyMatch(b -> b.onLaneBlocked(mob, dest))) {
+                    stuckChecks = 0;
+                } else if (TdConfig.MOBS_BREAK_BLOCKS.get()) {
+                    startDigging(dest);
+                }
             }
         }
     }
@@ -144,27 +185,119 @@ public class FollowLaneGoal extends Goal {
     // ---- Breaking blocked lanes --------------------------------------------------------------
 
     private void startDigging(BlockPos dest) {
+        BlockPos block = blockAhead(dest);
+        if (block != null) {
+            beginDig(block);
+        }
+    }
+
+    /**
+     * The first breakable block in the way toward {@code dest}: right in front first, then up to 3 blocks
+     * ahead (a mob knocked back off a wall), at feet, head and one above. Null if the way is clear.
+     */
+    @Nullable
+    private BlockPos blockAhead(BlockPos dest) {
         Direction facing = Direction.getNearest(dest.getX() + 0.5 - mob.getX(), 0, dest.getZ() + 0.5 - mob.getZ());
-        BlockPos feet = mob.blockPosition().relative(facing);
-        for (BlockPos candidate : new BlockPos[]{feet, feet.above(), feet.above(2)}) {
-            if (canBreak(candidate)) {
-                BlockState state = mob.level().getBlockState(candidate);
-                float hardness = state.getDestroySpeed(mob.level(), candidate);
-                digPos = candidate;
-                digTicks = 0;
-                digNeeded = Mth.clamp(Math.round(20 + hardness * 30), 20, TdConfig.MAX_DIG_TICKS.get());
-                mob.getNavigation().stop();
-                return;
+        for (int ahead = 1; ahead <= 3; ahead++) {
+            BlockPos feet = mob.blockPosition().relative(facing, ahead);
+            for (BlockPos candidate : new BlockPos[]{feet, feet.above(), feet.above(2)}) {
+                if (canBreak(candidate)) {
+                    return candidate;
+                }
             }
         }
+        return null;
+    }
+
+    /** The mob's path stops short of its destination (something blocks it) and the mob is near that end. */
+    private boolean blockedPathEndsHere() {
+        net.minecraft.world.level.pathfinder.Path path = mob.getNavigation().getPath();
+        if (path == null || path.canReach() || path.getEndNode() == null) {
+            return false;
+        }
+        BlockPos end = path.getEndNode().asBlockPos();
+        return horizontalDistSqr(end) <= 3.0 * 3.0;
+    }
+
+    private double horizontalDistSqr(BlockPos pos) {
+        double dx = mob.getX() - (pos.getX() + 0.5);
+        double dz = mob.getZ() - (pos.getZ() + 0.5);
+        return dx * dx + dz * dz;
+    }
+
+    private boolean nearCore(BlockPos core) {
+        double dx = mob.getX() - (core.getX() + 0.5);
+        double dz = mob.getZ() - (core.getZ() + 0.5);
+        double dy = mob.getY() - core.getY();
+        return dx * dx + dz * dz <= CORE_DIG_RANGE_SQR && dy > -3.0 && dy < 4.0;
+    }
+
+    /**
+     * Close to the Core but not touching it (it's buried, or walled in): break the block between the mob and
+     * the Core, or walk into the gap if there is one. The Core's side nearest to the mob is chosen, which is
+     * the block under its feet when it stands on top. Returns false if nothing could be done.
+     */
+    private boolean digTowardCore(BlockPos core) {
+        Vec3 at = mob.position();
+        BlockPos best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (Direction side : new Direction[]{Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST}) {
+            BlockPos next = core.relative(side);
+            double d = Vec3.atCenterOf(next).distanceToSqr(at);
+            if (d < bestDist) {
+                bestDist = d;
+                best = next;
+            }
+        }
+        if (best == null) {
+            return false;
+        }
+        if (canBreak(best)) {
+            beginDig(best);
+            return true;
+        }
+        if (mob.level().getBlockState(best).getCollisionShape(mob.level(), best).isEmpty()) {
+            // An open side: step into it (from there the mob touches the Core).
+            if (mob.getNavigation().isDone()) {
+                mob.getNavigation().moveTo(best.getX() + 0.5, best.getY(), best.getZ() + 0.5, 1.0);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private void beginDig(BlockPos candidate) {
+        BlockState state = mob.level().getBlockState(candidate);
+        float hardness = state.getDestroySpeed(mob.level(), candidate);
+        digPos = candidate;
+        digTicks = 0;
+        WaveMobs.roleData(mob).putBoolean(DIGGING, true);
+        digNeeded = Mth.clamp(Math.round(20 + hardness * 30), 20, TdConfig.MAX_DIG_TICKS.get());
+        EnemyRole role = WaveMobs.role(mob);
+        if (role != null) {
+            for (EnemyBehavior behavior : role.behaviors()) {
+                digNeeded = Math.max(1, behavior.digTicks(mob, candidate, state, digNeeded));
+            }
+        }
+        mob.getNavigation().stop();
     }
 
     private void tickDigging() {
         BlockPos pos = digPos;
-        if (pos == null || !canBreak(pos)) {
+        // Gone, or the mob ended up far from it (a Warp, a fall).
+        double distSqr = pos == null ? 0 : mob.distanceToSqr(Vec3.atCenterOf(pos));
+        if (pos == null || !canBreak(pos) || distSqr > 8.0 * 8.0) {
             stopDigging();
             return;
         }
+        if (distSqr > DIG_REACH * DIG_REACH) {
+            // Knocked back (arrows, a sword): walk back to the block and carry on where it left off.
+            // Steer straight at it: a path to a solid block often ends where the mob already stands.
+            mob.getNavigation().stop();
+            mob.getMoveControl().setWantedPosition(pos.getX() + 0.5, mob.getY(), pos.getZ() + 0.5, 1.0);
+            return;
+        }
+        mob.getNavigation().stop();
         mob.getLookControl().setLookAt(Vec3.atCenterOf(pos));
         if (digTicks % 20 == 0) {
             mob.swing(InteractionHand.MAIN_HAND);
@@ -180,6 +313,7 @@ public class FollowLaneGoal extends Goal {
     }
 
     private void stopDigging() {
+        WaveMobs.roleData(mob).remove(DIGGING);
         if (digPos != null) {
             mob.level().destroyBlockProgress(mob.getId(), digPos, -1);
             digPos = null;

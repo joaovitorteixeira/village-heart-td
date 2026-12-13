@@ -26,7 +26,7 @@ public final class WaveDefinitions extends SimpleJsonResourceReloadListener {
 
     /** Used when no file covers a round and no template exists for its tier, so the game never stalls. */
     private static final WaveDefinition FALLBACK = new WaveDefinition(List.of(), Optional.empty(),
-            List.of(new WaveDefinition.SpawnGroup(EntityType.ZOMBIE, 6, 2, 100, 0)), 0, WaveDefinition.Reward.NONE);
+            List.of(new WaveDefinition.SpawnGroup(java.util.Optional.of(EntityType.ZOMBIE), java.util.Optional.empty(), 6, 2, 100, 0)), 0, WaveDefinition.Reward.NONE);
 
     private static volatile Map<Integer, WaveDefinition> byRound = Map.of();
     private static volatile Map<Integer, WaveDefinition> byTier = Map.of();

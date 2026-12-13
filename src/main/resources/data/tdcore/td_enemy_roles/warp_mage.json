@@ -1,0 +1,28 @@
+{
+  "entity": "minecraft:evoker",
+  "applies_to": [
+    "minecraft:evoker"
+  ],
+  "unlock_round": 6,
+  "weight": 6,
+  "name_color": "light_purple",
+  "attributes": [
+    {
+      "attribute": "minecraft:generic.max_health",
+      "amount": -0.25,
+      "operation": "add_multiplied_total"
+    }
+  ],
+  "remove_goals": [
+    "EvokerSummonSpellGoal",
+    "EvokerWololoSpellGoal"
+  ],
+  "behaviors": [
+    {
+      "type": "tdcore:warp",
+      "range": 12,
+      "channel_ticks": 30,
+      "cooldown_ticks": 200
+    }
+  ]
+}

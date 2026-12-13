@@ -22,6 +22,13 @@
       "burst": 1,
       "interval_ticks": 200,
       "delay_ticks": 400
+    },
+    {
+      "role": "tdcore:digger",
+      "count": 2,
+      "burst": 1,
+      "interval_ticks": 160,
+      "delay_ticks": 300
     }
   ],
   "modifier_rolls": 0,

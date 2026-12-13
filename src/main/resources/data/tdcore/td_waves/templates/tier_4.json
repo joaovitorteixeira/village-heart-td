@@ -34,6 +34,41 @@
       "burst": 1,
       "interval_ticks": 100,
       "delay_ticks": 800
+    },
+    {
+      "role": "tdcore:brute",
+      "count": 3,
+      "burst": 1,
+      "interval_ticks": 160,
+      "delay_ticks": 200
+    },
+    {
+      "role": "tdcore:warp_mage",
+      "count": 2,
+      "burst": 1,
+      "interval_ticks": 200,
+      "delay_ticks": 400
+    },
+    {
+      "role": "tdcore:hexer",
+      "count": 1,
+      "burst": 1,
+      "interval_ticks": 100,
+      "delay_ticks": 300
+    },
+    {
+      "role": "tdcore:shaman",
+      "count": 1,
+      "burst": 1,
+      "interval_ticks": 100,
+      "delay_ticks": 500
+    },
+    {
+      "role": "tdcore:captain",
+      "count": 1,
+      "burst": 1,
+      "interval_ticks": 100,
+      "delay_ticks": 200
     }
   ],
   "modifier_rolls": 3,

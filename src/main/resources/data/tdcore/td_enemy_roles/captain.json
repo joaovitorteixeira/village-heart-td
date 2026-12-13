@@ -1,0 +1,36 @@
+{
+  "entity": "minecraft:pillager",
+  "applies_to": [
+    "minecraft:pillager",
+    "minecraft:vindicator"
+  ],
+  "unlock_round": 5,
+  "weight": 5,
+  "name_color": "red",
+  "attributes": [
+    {
+      "attribute": "minecraft:generic.max_health",
+      "amount": 0.5,
+      "operation": "add_multiplied_total"
+    }
+  ],
+  "equipment": {
+    "head": [
+      "minecraft:red_banner"
+    ]
+  },
+  "behaviors": [
+    {
+      "type": "tdcore:buff_aura",
+      "radius": 10,
+      "effects": [
+        {
+          "effect": "minecraft:speed"
+        },
+        {
+          "effect": "minecraft:strength"
+        }
+      ]
+    }
+  ]
+}

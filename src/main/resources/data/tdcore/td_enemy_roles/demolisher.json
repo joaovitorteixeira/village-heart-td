@@ -1,0 +1,24 @@
+{
+  "entity": "minecraft:creeper",
+  "applies_to": [
+    "minecraft:creeper"
+  ],
+  "unlock_round": 8,
+  "weight": 8,
+  "name_color": "dark_gray",
+  "attributes": [
+    {
+      "attribute": "minecraft:generic.movement_speed",
+      "amount": 0.1,
+      "operation": "add_multiplied_base"
+    }
+  ],
+  "behaviors": [
+    {
+      "type": "tdcore:demolish",
+      "power": 3.0,
+      "fuse_ticks": 30,
+      "scan_radius": 3
+    }
+  ]
+}

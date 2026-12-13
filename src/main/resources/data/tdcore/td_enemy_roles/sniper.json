@@ -1,0 +1,28 @@
+{
+  "entity": "minecraft:skeleton",
+  "applies_to": [
+    "minecraft:skeleton",
+    "minecraft:stray"
+  ],
+  "unlock_round": 6,
+  "weight": 8,
+  "name_color": "dark_green",
+  "equipment": {
+    "mainhand": [
+      "minecraft:bow"
+    ],
+    "head": [
+      "minecraft:leather_helmet",
+      "minecraft:chainmail_helmet",
+      "minecraft:iron_helmet",
+      "minecraft:diamond_helmet",
+      "minecraft:netherite_helmet"
+    ]
+  },
+  "behaviors": [
+    {
+      "type": "tdcore:backline",
+      "range": 24
+    }
+  ]
+}

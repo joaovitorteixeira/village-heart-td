@@ -1,5 +1,7 @@
 package dev.jvthecoder.tdcore.wave;
 
+import dev.jvthecoder.tdcore.wave.role.EnemyRole;
+import dev.jvthecoder.tdcore.wave.role.EnemyRoles;
 import dev.jvthecoder.tdcore.TdCore;
 import dev.jvthecoder.tdcore.config.TdConfig;
 import dev.jvthecoder.tdcore.core.CoreBlockEntity;
@@ -76,6 +78,8 @@ public final class WaveDirector extends SavedData {
     private final Set<UUID> liveMobs = new HashSet<>();
     private final List<PendingSpawn> queue = new ArrayList<>();
     private final List<WaveModifier> modifiers = new ArrayList<>();
+    /** Enemy roles seen this round (from the wave file and from promotions), for the HUD. */
+    private final java.util.LinkedHashSet<ResourceLocation> roundRoles = new java.util.LinkedHashSet<>();
     private int waveTotal = 0;
     private int combatTicks = 0;
     private WaveDefinition.Reward reward = WaveDefinition.Reward.NONE;
@@ -165,7 +169,8 @@ public final class WaveDirector extends SavedData {
         }
         int min = TdConfig.PORTAL_MIN_DISTANCE.get();
         if (pos.distSqr(corePos) < (double) min * min) {
-            return Component.translatable("message.tdcore.portal_too_close", min);
+            return Component.translatable("message.tdcore.portal_too_close", corePos.toShortString(),
+                    Mth.floor(Math.sqrt(pos.distSqr(corePos))), min);
         }
         return null;
     }
@@ -373,10 +378,23 @@ public final class WaveDirector extends SavedData {
         queue.clear();
         liveMobs.clear();
         waveTotal = 0;
+        roundRoles.clear();
         for (WaveDefinition.SpawnGroup group : wave.groups()) {
+            EnemyRole role = group.role().map(EnemyRoles::get).orElse(null);
+            if (group.role().isPresent() && role == null) {
+                TdCore.LOGGER.warn("Wave group uses unknown enemy role {}; spawning it without a role", group.role().get());
+            }
+            EntityType<?> entity = group.entity().orElse(role != null ? role.entity().orElse(null) : null);
+            if (entity == null) {
+                TdCore.LOGGER.warn("Wave group has no entity and its role {} sets none; skipping it", group.role().orElse(null));
+                continue;
+            }
             int count = scaledCount(group.count(), round, players);
-            queue.add(new PendingSpawn(BuiltInRegistries.ENTITY_TYPE.getKey(group.entity()), count,
+            queue.add(new PendingSpawn(BuiltInRegistries.ENTITY_TYPE.getKey(entity), role != null ? role.id() : null, count,
                     group.burst(), group.intervalTicks(), group.delayTicks()));
+            if (role != null) {
+                roundRoles.add(role.id());
+            }
             waveTotal += count;
         }
         reward = wave.reward();
@@ -387,6 +405,9 @@ public final class WaveDirector extends SavedData {
         MutableComponent msg = Component.translatable("message.tdcore.round_started", round, waveTotal).withStyle(ChatFormatting.RED);
         if (!modifiers.isEmpty()) {
             msg.append(Component.literal(" ")).append(modifierList().withStyle(ChatFormatting.DARK_PURPLE));
+        }
+        if (!roundRoles.isEmpty()) {
+            msg.append(Component.literal(" ")).append(roleList());
         }
         broadcast(level.getServer(), msg);
         level.playSound(null, corePos, SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 4.0F, 1.0F);
@@ -415,7 +436,7 @@ public final class WaveDirector extends SavedData {
             int n = Math.min(Math.min(spawn.burst, spawn.remaining), room);
             BlockPos portal = active.isEmpty() ? null : active.get(portalCursor++ % active.size());
             for (int i = 0; i < n; i++) {
-                spawnMob(level, spawn.entity, portal);
+                spawnMob(level, spawn.entity, spawn.role, portal);
             }
             spawn.remaining -= n;
             spawn.nextTick = combatTicks + spawn.interval;
@@ -427,7 +448,7 @@ public final class WaveDirector extends SavedData {
         }
     }
 
-    private void spawnMob(ServerLevel level, ResourceLocation typeId, @Nullable BlockPos portal) {
+    private void spawnMob(ServerLevel level, ResourceLocation typeId, @Nullable ResourceLocation roleId, @Nullable BlockPos portal) {
         EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.get(typeId);
         if (!(type.create(level) instanceof Mob mob)) {
             TdCore.LOGGER.warn("Wave entity {} is not a mob; skipping it", typeId);
@@ -438,9 +459,16 @@ public final class WaveDirector extends SavedData {
         double oz = portal != null ? (level.random.nextDouble() - 0.5) : 0.0;
         mob.moveTo(at.getX() + 0.5 + ox, at.getY(), at.getZ() + 0.5 + oz, level.random.nextFloat() * 360.0F, 0.0F);
         EventHooks.finalizeMobSpawn(mob, level, level.getCurrentDifficultyAt(at), MobSpawnType.EVENT, null);
-        WaveMobs.prepare(mob, round, portal, 0, modifiers, false);
+        EnemyRole role = EnemyRoles.get(roleId);
+        if (role == null) {
+            role = EnemyRoles.rollPromotion(level.random, type, round);
+        }
+        WaveMobs.prepare(mob, round, portal, 0, modifiers, false, role);
         if (level.addFreshEntity(mob)) {
             liveMobs.add(mob.getUUID());
+            if (role != null && roundRoles.add(role.id())) {
+                setDirty();
+            }
         }
     }
 
@@ -460,6 +488,7 @@ public final class WaveDirector extends SavedData {
             giveReward(level, player);
         }
         modifiers.clear();
+        roundRoles.clear();
         waveTotal = 0;
         enterPreparation();
         setDirty();
@@ -507,6 +536,7 @@ public final class WaveDirector extends SavedData {
         liveMobs.clear();
         queue.clear();
         modifiers.clear();
+        roundRoles.clear();
         waveTotal = 0;
     }
 
@@ -526,6 +556,18 @@ public final class WaveDirector extends SavedData {
     }
 
     // ---- HUD ------------------------------------------------------------------------------------
+
+    /** "Roles: Digger, Brute", each in its role colour. */
+    private MutableComponent roleList() {
+        MutableComponent list = Component.translatable("message.tdcore.round_roles").withStyle(ChatFormatting.GRAY);
+        int i = 0;
+        for (ResourceLocation id : roundRoles) {
+            EnemyRole role = EnemyRoles.get(id);
+            list.append(i++ > 0 ? Component.literal(", ").withStyle(ChatFormatting.GRAY) : Component.literal(" "));
+            list.append(role != null ? role.displayName() : Component.literal(id.toString()));
+        }
+        return list;
+    }
 
     private MutableComponent modifierList() {
         MutableComponent list = Component.literal("[");
@@ -547,7 +589,9 @@ public final class WaveDirector extends SavedData {
         }
         int remaining = liveMobs.size() + queue.stream().mapToInt(s -> s.remaining).sum();
         return new WaveHudPayload(state, state == WaveState.COMBAT ? round : round + 1, countdownTicks,
-                remaining, waveTotal, modifiers.stream().map(WaveModifier::id).toList(), hp, maxHp, isCoreLocked());
+                remaining, waveTotal, modifiers.stream().map(WaveModifier::id).toList(),
+                state == WaveState.COMBAT ? roundRoles.stream().map(ResourceLocation::toString).toList() : List.of(),
+                hp, maxHp, isCoreLocked());
     }
 
     // ---- Accessors ------------------------------------------------------------------------------
@@ -594,13 +638,16 @@ public final class WaveDirector extends SavedData {
 
     private static final class PendingSpawn {
         final ResourceLocation entity;
+        @Nullable
+        final ResourceLocation role;
         int remaining;
         final int burst;
         final int interval;
         int nextTick;
 
-        PendingSpawn(ResourceLocation entity, int remaining, int burst, int interval, int nextTick) {
+        PendingSpawn(ResourceLocation entity, @Nullable ResourceLocation role, int remaining, int burst, int interval, int nextTick) {
             this.entity = entity;
+            this.role = role;
             this.remaining = remaining;
             this.burst = burst;
             this.interval = interval;
@@ -610,6 +657,9 @@ public final class WaveDirector extends SavedData {
         CompoundTag save() {
             CompoundTag tag = new CompoundTag();
             tag.putString("Entity", entity.toString());
+            if (role != null) {
+                tag.putString("Role", role.toString());
+            }
             tag.putInt("Remaining", remaining);
             tag.putInt("Burst", burst);
             tag.putInt("Interval", interval);
@@ -620,7 +670,8 @@ public final class WaveDirector extends SavedData {
         @Nullable
         static PendingSpawn load(CompoundTag tag) {
             ResourceLocation id = ResourceLocation.tryParse(tag.getString("Entity"));
-            return id == null ? null : new PendingSpawn(id, tag.getInt("Remaining"), Math.max(1, tag.getInt("Burst")),
+            ResourceLocation role = tag.contains("Role") ? ResourceLocation.tryParse(tag.getString("Role")) : null;
+            return id == null ? null : new PendingSpawn(id, role, tag.getInt("Remaining"), Math.max(1, tag.getInt("Burst")),
                     Math.max(1, tag.getInt("Interval")), tag.getInt("NextTick"));
         }
     }
@@ -657,6 +708,9 @@ public final class WaveDirector extends SavedData {
         ListTag mods = new ListTag();
         modifiers.forEach(m -> mods.add(StringTag.valueOf(m.id())));
         tag.put("Modifiers", mods);
+        ListTag roles = new ListTag();
+        roundRoles.forEach(id -> roles.add(StringTag.valueOf(id.toString())));
+        tag.put("Roles", roles);
         tag.putInt("WaveTotal", waveTotal);
         tag.putInt("CombatTicks", combatTicks);
         tag.putInt("RewardCoins", reward.coins());
@@ -711,6 +765,13 @@ public final class WaveDirector extends SavedData {
             WaveModifier m = WaveModifier.byId(mods.getString(i));
             if (m != null) {
                 d.modifiers.add(m);
+            }
+        }
+        ListTag roles = tag.getList("Roles", Tag.TAG_STRING);
+        for (int i = 0; i < roles.size(); i++) {
+            ResourceLocation id = ResourceLocation.tryParse(roles.getString(i));
+            if (id != null) {
+                d.roundRoles.add(id);
             }
         }
         d.waveTotal = tag.getInt("WaveTotal");

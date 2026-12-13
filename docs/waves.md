@@ -29,6 +29,12 @@ waypoint in order, then go to the Heart.
 A monster that stops making progress **breaks the block in its way**. Walls cost them time, but you can't fully
 seal the Heart.
 
+- A monster breaking a block **braces itself**: hits don't knock it off the wall. Kill it instead.
+- Monsters that fight in melee **ignore anyone they can't reach**. Shooting a zombie from behind your wall won't
+  pull it away from the wall it's breaking. Skeletons and other ranged monsters still shoot back.
+- A **buried or walled-in Heart** isn't safe: a monster next to it that can't touch it breaks the block between
+  them, even the block under its own feet.
+
 ## Harder every round
 
 The base wave from each round grows:
@@ -44,19 +50,22 @@ At most **60** wave monsters are alive at once. The rest wait and come out as ot
 | Round | Monsters (before scaling) | Modifiers | Coins* |
 | --- | --- | --- | --- |
 | 1 | 4 Zombies | 0 | 10 |
-| 2 | 5 Zombies, 2 Skeletons | 0 | 15 |
-| 3 | 6 Zombies, 3 Skeletons, 2 Spiders | 0 | 20 |
-| 4 | 7 Zombies, 4 Skeletons, 3 Spiders | 0 | 25 |
-| 5 | **Elite:** 2 Vindicators, 6 Zombies, 4 Skeletons | 1 | 60 |
-| 6 | 8 Husks, 5 Skeletons, 3 Spiders, 1 Witch | 1 | 30 |
-| 7 | 12 Zombies, 6 Skeletons, 2 Witches | 1 | 40 |
-| 8 | 10 Zombies, 6 Strays, 5 Spiders, 2 Creepers | 1 | 45 |
-| 9 | 10 Husks, 7 Skeletons, 4 Cave Spiders, 3 Creepers, 2 Witches | 2 | 50 |
-| 10 | **Elite:** 1 Ravager, 3 Vindicators, 4 Pillagers, 8 Zombies | 2 | 100 |
-| 11–20 | Husks, Strays, Cave Spiders, Vindicators, Witches | 2 | 70 |
-| 21+ | Zombies, Skeletons, Vindicators, an Evoker and a Ravager | 3 | 120 |
+| 2 | 5 Zombies, 2 Skeletons, 2 Runners | 0 | 15 |
+| 3 | 6 Zombies, 3 Skeletons, 2 Spiders, 2 Diggers | 0 | 20 |
+| 4 | 7 Zombies, 4 Skeletons, 3 Spiders, 1 Brute, 2 Diggers | 0 | 25 |
+| 5 | **Elite:** 2 Vindicators, 6 Zombies, 4 Skeletons, 1 Captain, 2 Brutes | 1 | 60 |
+| 6 | 8 Husks, 5 Skeletons, 3 Spiders, 1 Witch, 1 Warp Mage, 2 Snipers | 1 | 30 |
+| 7 | 12 Zombies, 6 Skeletons, 2 Witches, 1 Shaman, 3 Runners | 1 | 40 |
+| 8 | 10 Zombies, 6 Strays, 5 Spiders, 2 Creepers, 2 Demolishers, 2 Diggers | 1 | 45 |
+| 9 | 10 Husks, 7 Skeletons, 4 Cave Spiders, 3 Creepers, 2 Witches, 1 Warp Mage, 2 Brutes, 1 Shaman | 2 | 50 |
+| 10 | **Elite:** 1 Ravager, 3 Vindicators, 4 Pillagers, 8 Zombies, 1 Captain, 2 Demolishers, 2 Snipers, 1 Warp Mage | 2 | 100 |
+| 11–20 | Husks, Strays, Cave Spiders, Vindicators, Witches, Brutes, a Warp Mage, Demolishers, a Captain | 2 | 70 |
+| 21+ | Zombies, Skeletons, Vindicators, an Evoker, a Ravager, Brutes, Warp Mages, a Hexer, a Shaman, a Captain | 3 | 120 |
 
 \*Coins are announced but don't exist yet (*coming later*).
+
+Runners, Diggers, Brutes and the rest are [enemy roles](enemies.md): monsters with special gear and a job. On top
+of the ones listed, any monster from round 3 on may be promoted to a random role.
 
 Rounds 5 and 10 are boss rounds; until bosses arrive (*coming later*) they bring an elite escort instead.
 
@@ -73,6 +82,8 @@ punishes a particular defense, so mix your classes.
 | **Regenerating** | Heal over time | Low damage per second |
 | **Sappers** | A quarter of the monsters go for your units and walls first | Wall-only defenses |
 | **Splitting** | Each monster spawns 2 Silverfish when it dies | Single-target damage |
+
+Modifiers change the whole wave. [Enemy roles](enemies.md) change single monsters; both can stack (an Armored Brute).
 
 ## Rewards
 

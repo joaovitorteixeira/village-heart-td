@@ -23,6 +23,9 @@ public final class TdConfig {
     public static final ModConfigSpec.DoubleValue HEALTH_PER_ROUND;
     public static final ModConfigSpec.DoubleValue DAMAGE_PER_ROUND;
     public static final ModConfigSpec.IntValue MODIFIERS_FROM_ROUND;
+    public static final ModConfigSpec.IntValue ROLE_PROMOTION_FROM_ROUND;
+    public static final ModConfigSpec.DoubleValue ROLE_PROMOTION_PER_ROUND;
+    public static final ModConfigSpec.DoubleValue ROLE_PROMOTION_MAX;
 
     // ---- Spawning and lanes -----------------------------------------------------------------
     public static final ModConfigSpec.IntValue MAX_LIVE_MOBS;
@@ -56,6 +59,15 @@ public final class TdConfig {
                 .defineInRange("damagePerRound", 0.05, 0.0, 10.0);
         MODIFIERS_FROM_ROUND = b.comment("First round that rolls wave modifiers.")
                 .defineInRange("modifiersFromRound", 5, 1, 1000);
+        b.pop();
+
+        b.push("roles");
+        ROLE_PROMOTION_FROM_ROUND = b.comment("First round in which plain wave mobs can be promoted to a random enemy role.")
+                .defineInRange("promotionFromRound", 3, 1, 1000);
+        ROLE_PROMOTION_PER_ROUND = b.comment("Promotion chance added each round from promotionFromRound (0.03 = +3% a round).")
+                .defineInRange("promotionPerRound", 0.03, 0.0, 1.0);
+        ROLE_PROMOTION_MAX = b.comment("Highest promotion chance, reached after enough rounds.")
+                .defineInRange("promotionMax", 0.4, 0.0, 1.0);
         b.pop();
 
         b.push("spawning");

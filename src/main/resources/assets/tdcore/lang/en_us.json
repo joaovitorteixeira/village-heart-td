@@ -25,7 +25,7 @@
   "message.tdcore.defeat_restart": "Round %s is lost. The Heart returns weakened, and the round starts over.",
   "message.tdcore.portal_needs_core": "Place the Heart of the Village before any Spawn Portal.",
   "message.tdcore.portal_wrong_dimension": "Spawn Portals must be in the same dimension as the Heart of the Village.",
-  "message.tdcore.portal_too_close": "Too close to the Heart of the Village: Spawn Portals need at least %s blocks.",
+  "message.tdcore.portal_too_close": "Too close to the Heart of the Village at %s (%s blocks away): Spawn Portals need at least %s blocks.",
   "message.tdcore.portal_status": "Spawn Portal: %s waypoints. %s",
   "message.tdcore.portal_opens": "Opens at round %s.",
   "message.tdcore.portal_never_opens": "Never opens (more Portals than unlock rounds).",
@@ -86,5 +86,15 @@
   "message.tdcore.turret_stats": "Damage %s, range %s, shot speed %s blocks/s, %s shots/s",
   "message.tdcore.training_kit_incomplete": "Holding it. Hand over the rest of a class kit to start training: %s",
   "message.tdcore.training_switched": "Kit complete: now training as %s instead (%ss at the Barracks)",
-  "message.tdcore.unit_takes_item": "The %s now uses %s"
+  "message.tdcore.unit_takes_item": "The %s now uses %s",
+  "message.tdcore.round_roles": "Roles:",
+  "enemy_role.tdcore.runner": "Runner",
+  "enemy_role.tdcore.digger": "Digger",
+  "enemy_role.tdcore.brute": "Brute",
+  "enemy_role.tdcore.captain": "Captain",
+  "enemy_role.tdcore.warp_mage": "Warp Mage",
+  "enemy_role.tdcore.sniper": "Sniper",
+  "enemy_role.tdcore.shaman": "Shaman",
+  "enemy_role.tdcore.demolisher": "Demolisher",
+  "enemy_role.tdcore.hexer": "Hexer"
 }

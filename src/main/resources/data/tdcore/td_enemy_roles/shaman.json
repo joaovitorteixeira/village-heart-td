@@ -1,0 +1,22 @@
+{
+  "entity": "minecraft:witch",
+  "applies_to": [
+    "minecraft:witch"
+  ],
+  "unlock_round": 7,
+  "weight": 6,
+  "name_color": "green",
+  "equipment": {
+    "mainhand": [
+      "minecraft:totem_of_undying"
+    ]
+  },
+  "behaviors": [
+    {
+      "type": "tdcore:heal_aura",
+      "radius": 8,
+      "amount": 4,
+      "interval_ticks": 60
+    }
+  ]
+}

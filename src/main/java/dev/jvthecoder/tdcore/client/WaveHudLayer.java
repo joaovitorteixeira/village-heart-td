@@ -15,7 +15,7 @@ import net.minecraft.network.chat.MutableComponent;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Top-left panel: round, phase, countdown or mobs left, wave modifiers and Core HP. */
+/** Top-left panel: round, phase, countdown or mobs left, wave modifiers, enemy roles and Core HP. */
 public final class WaveHudLayer implements LayeredDraw.Layer {
     private static final int MARGIN = 6;
     private static final int LINE = 11;
@@ -63,6 +63,16 @@ public final class WaveHudLayer implements LayeredDraw.Layer {
                         mods.append(i > 0 ? ", " : "").append(m != null ? Component.translatable(m.translationKey()) : Component.literal(hud.modifiers().get(i)));
                     }
                     lines.add(mods.withStyle(ChatFormatting.LIGHT_PURPLE));
+                }
+                if (!hud.roles().isEmpty()) {
+                    MutableComponent roles = Component.translatable("message.tdcore.round_roles").append(" ");
+                    for (int i = 0; i < hud.roles().size(); i++) {
+                        net.minecraft.resources.ResourceLocation id = net.minecraft.resources.ResourceLocation.tryParse(hud.roles().get(i));
+                        roles.append(i > 0 ? ", " : "").append(id != null
+                                ? Component.translatable("enemy_role." + id.getNamespace() + "." + id.getPath())
+                                : Component.literal(hud.roles().get(i)));
+                    }
+                    lines.add(roles.withStyle(ChatFormatting.YELLOW));
                 }
             }
             case DEFEAT -> lines.add(Component.translatable("hud.tdcore.defeat").withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD));

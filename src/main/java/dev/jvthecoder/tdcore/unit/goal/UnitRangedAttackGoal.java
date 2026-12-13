@@ -34,7 +34,13 @@ public class UnitRangedAttackGoal extends Goal {
     }
 
     @Override
+    public void start() {
+        unit.setAggressive(true); // synced: the client raises the bow
+    }
+
+    @Override
     public void stop() {
+        unit.setAggressive(false);
         unit.getNavigation().stop();
     }
 

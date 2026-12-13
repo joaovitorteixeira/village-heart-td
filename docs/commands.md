@@ -9,6 +9,7 @@
 | `/td round <n>` | Operators | Make round *n* the next round, starting in 10 seconds |
 | `/td prep <seconds>` | Operators | During Preparation, set the time left |
 | `/td killwave` | Operators | Remove every wave monster |
+| `/td spawnrole <role> [round]` | Operators | Spawn a monster with an [enemy role](enemies.md) where you stand, with the gear of that round (default 1). Joins the current wave if one is running |
 | `/td reset` | Operators | Reset the run. Place a new Heart and Portals afterwards |
 
 ## Server settings
@@ -26,6 +27,9 @@ The server owner can change these in `world/serverconfig/tdcore-server.toml` (cr
 | `healthPerRound` | 0.08 | Extra monster health per round |
 | `damagePerRound` | 0.05 | Extra monster damage per round |
 | `modifiersFromRound` | 5 | First round with wave modifiers |
+| `promotionFromRound` | 3 | First round in which monsters can be promoted to a random [enemy role](enemies.md) |
+| `promotionPerRound` | 0.03 | Promotion chance added each round |
+| `promotionMax` | 0.4 | Highest promotion chance |
 | `maxLiveMobs` | 60 | Most wave monsters alive at once |
 | `portalMinDistance` | 24 | Closest a Portal can be to the Heart |
 | `portalUnlockRounds` | 1, 6, 11, 21 | Round each Portal opens, in placement order |

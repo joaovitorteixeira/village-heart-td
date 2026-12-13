@@ -26,21 +26,23 @@ This covers **Milestone 1: Foundation**, **Milestone 2: Waves** and **Milestone 
 - **Spawn Portal** block: where monsters enter. Not within `portalMinDistance` (24) of the Core.
   Portals open in placement order at rounds 1, 6, 11 and 21. With no open Portal, mobs come from a ring around the Core.
 - **Path Marker** tool: draws a Portal's lane of waypoints, shown with particles while held.
-  Mobs path waypoint to waypoint, then to the Core. A mob that stops making progress breaks the block in its way,
-  so walls slow a lane but can't seal the Core.
+  Mobs path waypoint to waypoint, then to the Core. A mob that stops making progress (or whose path ends short at
+  a wall) breaks the block in its way, braced against knockback, so walls slow a lane but can't seal the Core. Near
+  a buried Core it digs toward it, including straight down. Melee wave mobs never take a target they can't reach.
 - **Scaling** (config): count = ⌊c₀·(1 + 0.15r)·(1 + 0.5(p − 1))⌋, health ×(1 + 0.08r), damage ×(1 + 0.05r).
 - **Wave modifiers** from round 5: Armored, Swift, Warded, Regenerating, Sappers, Splitting (weighted pool).
 - **Wave JSON** in `data/<ns>/td_waves/`: hand-written rounds 1–10 plus one template per tier for every other round.
   Reloads with `/reload`.
 - **Rewards**: a loot table per tier goes to every player in the Core's dimension. Coins are announced only (see limits).
 - **HUD** (top left): round, countdown or monsters left, modifiers and Core HP, synced from the server.
-- **`/td`** commands: `status` for everyone. For ops: `start`, `round <n>`, `prep <seconds>`, `killwave`, `reset`.
+- **`/td`** commands: `status` for everyone. For ops: `start`, `round <n>`, `prep <seconds>`, `killwave`, `reset`, `spawnrole <role> [round]`.
 
 **Milestone 3**
 
 - **Classes are data**: `data/<ns>/td_classes/*.json` (see below). Shipped: Recruit, Militia, Shieldbearer, Archer, Cleric,
   plus Apprentice Mage (needs Ars Nouveau) and Engineer (needs Create). A class whose `requires_mod` is missing is skipped.
-- **Compat API** (`api/TdApi`): registries for stat types, unit resources, attacks and training requirements. A
+- **Compat API** (`api/TdApi`): registries for stat types, unit resources, attacks, training requirements and (0.4.0)
+  enemy behaviours. A
   compat module registers into them; it loads only if its mod is installed.
 - **One resource per class**: mana (Mage), arrows and healing potions (Archer and Cleric, refilled from chests
   within 3 blocks of the post), rotational charge (Engineer). Shown on right-click.
@@ -48,6 +50,19 @@ This covers **Milestone 1: Foundation**, **Milestone 2: Waves** and **Milestone 
   kit near a board with a free bed (sword: Militia; sword + shield: Shieldbearer; bow: Archer; brewing stand: Cleric;
   spell book: Mage; wrench: Engineer). The items go into its hands and stay there, enchantments and all.
 - **Commander's Baton**: use it on a unit to select it, then on a block to move that unit's post.
+
+**0.4.0: enemy roles**
+
+- **Enemy roles are data**: `data/<ns>/td_enemy_roles/*.json` (see below). Shipped: Runner, Digger, Brute, Captain,
+  Warp Mage, Sniper, Shaman, Demolisher, Hexer. Player guide: [docs/enemies.md](docs/enemies.md).
+- A wave group can set `"role"`; mobs without one may be **promoted** to a random unlocked role that fits their
+  type: chance = min(max, perRound·(r − from + 1)), config `roles.promotionFromRound` 3, `promotionPerRound` 0.03,
+  `promotionMax` 0.4.
+- Role gear follows the round's **gear tier** (wood/leather 1–4, stone/chainmail 5–9, iron 10–19, diamond 20–29,
+  netherite 30+), never drops, and the role name shows on hover. The HUD and the round message list the round's roles.
+- **Behaviours** are a registry (`tdcore:enemy_behavior`): `dig`, `warp`, `tank`, `rush`, `heal_aura`, `buff_aura`,
+  `demolish`, `backline`, `drain`. Hooks: spawn, goals, tick, lane patience, lane blocked, dig time, incoming damage.
+- Explosions never break the Core or a Spawn Portal.
 - **Ars Nouveau**: the Mage casts a real Ars spell (projectile, harm, amplify) with itself as the caster; Ars takes the
   cost from the unit's own mana, so a mage with no mana can't cast.
 - **Create**: the **Turret**, a kinetic block driven by a shaft from below (4 stress units per RPM). An Engineer posted
@@ -100,7 +115,8 @@ it bumps the version, builds, runs the game tests with and without the compat mo
   "rounds": [7],
   "groups": [
     { "entity": "minecraft:zombie", "count": 12, "burst": 4, "interval_ticks": 100 },
-    { "entity": "minecraft:witch", "count": 2, "delay_ticks": 600 }
+    { "entity": "minecraft:witch", "count": 2, "delay_ticks": 600 },
+    { "role": "tdcore:digger", "count": 3, "delay_ticks": 200 }
   ],
   "modifier_rolls": 1,
   "reward": { "coins": 40, "loot_table": "tdcore:rewards/tier2" }
@@ -110,6 +126,37 @@ it bumps the version, builds, runs the game tests with and without the compat mo
 `count` is the base count c₀ before scaling. `burst` (default 1) mobs spawn every `interval_ticks` (default 100),
 starting after `delay_ticks` (default 0). A template uses `"template_tier": 1..4` instead of `rounds`.
 Look-up order for round r: its own file, then the template for its tier, then a built-in 6-zombie wave.
+A group needs an `entity`, a `role`, or both: with only a role, the role's `entity` is used. Roles a group sets
+ignore the role's `unlock_round`.
+
+## Enemy role JSON
+
+```json
+{
+  "entity": "minecraft:zombie",
+  "applies_to": ["minecraft:zombie", "minecraft:husk", "minecraft:vindicator"],
+  "unlock_round": 4,
+  "weight": 8,
+  "name_color": "dark_red",
+  "attributes": [
+    { "attribute": "minecraft:generic.max_health", "amount": 2.0, "operation": "add_multiplied_total" },
+    { "attribute": "minecraft:generic.knockback_resistance", "amount": 1.0, "operation": "add_value" }
+  ],
+  "equipment": {
+    "mainhand": ["minecraft:wooden_sword", "minecraft:stone_sword", "minecraft:iron_sword", "minecraft:diamond_sword", "minecraft:netherite_sword"],
+    "offhand": ["minecraft:shield"]
+  },
+  "remove_goals": [],
+  "behaviors": [{ "type": "tdcore:tank", "block_chance": 0.5, "taunt_radius": 8 }]
+}
+```
+
+`entity` is the default mob for wave groups that only name the role. `applies_to` (ids or `#tags`) and
+`unlock_round` limit random promotion; `weight` 0 means the role is never given at random. Equipment lists are
+indexed by gear tier 0–4; a shorter list repeats its last item, and `minecraft:air` empties the slot. The operation
+defaults to `add_multiplied_base`. `remove_goals` drops vanilla AI goals by class name (the Warp Mage removes
+`EvokerSummonSpellGoal` and `EvokerWololoSpellGoal`). A role whose `requires_mod` is missing is skipped. Block tag
+`tdcore:demolish_targets` (the Turret) sets what Demolishers go for.
 
 ## Class JSON
 
@@ -142,7 +189,7 @@ is per second. `promotes_to` is read but promotions aren't implemented yet.
 
 `world/serverconfig/tdcore-server.toml`, created on first start. It holds every number above, plus
 `pauseWhenEmpty` (the timer freezes with nobody online), `maxLiveMobs` (60, extra mobs wait in the queue),
-`mobsBreakBlocks`, and `defeatMode`: `END_RUN` (default) or `RESTART_ROUND`, where the Heart comes back at 50% HP.
+`mobsBreakBlocks`, the role promotion numbers, and `defeatMode`: `END_RUN` (default) or `RESTART_ROUND`, where the Heart comes back at 50% HP.
 
 ## Tests
 
@@ -169,6 +216,7 @@ The game tests live in `src/test` and never ship in the jar. Each runs alone in 
 | `placementandlockrules` | One Core per world, Portal minimum distance, Portal unlock rounds, Core locks at round 1 |
 | `pathmarkerselectsportalandaddswaypoints` | Clicking the Portal with the Path Marker selects it, ground clicks add waypoints, sneak-click clears the lane |
 | `scalingandmodifiers` | Count and health formulas, Armored and Swift, tier boundaries, tier template fallback |
+| `newheartafterdefeatmovesportalrule` | After a defeat a new Heart can be placed elsewhere, and Portal distance is measured from it |
 | `defeatendsrunandclearswave` | END_RUN: wave mobs removed, the run ends, a new Core starts a new run |
 | `defeatrestartsroundwhenconfigured` | RESTART_ROUND: the Core comes back at half HP and the lost round is next |
 | `directorsurvivessaveandload` | A mid-round save keeps state, round, queue, live mobs, modifiers, lanes and the Core |
@@ -186,6 +234,22 @@ The game tests live in `src/test` and never ship in the jar. Each runs alone in 
 | `shieldbearertauntsmonsters` | A zombie attacking a Militia turns on a nearby Shieldbearer |
 | `turretshottravelsandcanmiss` | A Turret shot takes time to arrive and misses a target that moved out of its path |
 | `turretupgradesarestatmodifiers` | A fire-rate modifier shortens the interval and survives a save |
+| `roledataandpromotionrules` | All 9 roles load; gear tier bands; promotion chance, cap and unlock rounds; wave groups need an entity or a role |
+| `rolegearfollowsround` | Digger pickaxe by round, Brute diamond gear, 3× health and no knockback, hover-only name, gear never drops |
+| `wavefilerolessurvivesaveload` | Round 6 lists its roles; roles and queued role groups survive a save and load |
+| `diggerusestoolspeed` | Iron-tier Digger breaks stone in ≤10 ticks, swaps to an axe for planks, gets no speed-up on obsidian |
+| `diggerbreaksstonewall` | A Digger tunnels a stone wall and hits the Core |
+| `warpmagecrossessealedwall` | With block breaking off, a Warp Mage teleports past an obsidian wall |
+| `warpchannelisinterruptedbydamage` | Damage while channeling cancels the warp |
+| `bruteblocksfrontalarrows` | Some frontal arrows blocked, every arrow from behind lands |
+| `runnerignoresunits` | A Runner passes a unit without targeting it and is much faster than a zombie |
+| `captainbuffsnearbymobs` | Wave mobs near a Captain get Speed and Strength |
+| `shamanhealswavemobs` | A hurt zombie near a Shaman heals |
+| `hexerdrainsmana` | A Mage (or Engineer) near a Hexer loses resource (skipped without Ars and Create) |
+| `demolisherbreakswallnotcore` | A Demolisher holes a wall beside the Core; the Core and Portal survive |
+| `mobkeepsdiggingwhileshotfrombehindwall` | A zombie shot from behind a wall ignores the unreachable archer, braces and holes the wall |
+| `mobsdigdowntoburiedcore` | A Heart buried under dirt gets dug out from above and damaged |
+| `sniperpicksbackline` | A Sniper targets a far Cleric over a near Militia |
 | `classesloadfromjson` | Shipped classes load, a class for a missing mod is skipped, JSON stats apply, class and ammo survive a save |
 
 ## Layout
@@ -196,14 +260,15 @@ dev.jvthecoder.tdcore
  ├─ config/           TdConfig (server config)
  ├─ registry/         blocks, items, data components, block entities, entities, creative tab
  ├─ core/             CoreBlock, CoreBlockEntity
- ├─ api/              TdApi registries; UnitResource, UnitAttack, TrainingRequirement
+ ├─ api/              TdApi registries; UnitResource, UnitAttack, TrainingRequirement, EnemyBehavior
  ├─ stat/             StatType, StatModifier, StatSheet
  ├─ unit/             UnitEntity, UnitClass, UnitClasses, CommandBatonItem, UnitEvents,
  │                    attack/, resource/, goal/
  ├─ barracks/         BarracksBlock, Training
  ├─ compat/           Compat; arsnouveau/ (ArsSpellAttack, UnitSpellCaster), create/ (Turret, charge)
  ├─ wave/             WaveDirector, WaveDefinition(s), WaveMobs, WaveModifier, SpawnPortalBlock,
- │                    PathMarkerItem, WaveEvents, TdCommands, goal/FollowLaneGoal
+ │                    PathMarkerItem, WaveEvents, TdCommands, goal/FollowLaneGoal,
+ │                    role/ (EnemyRole(s), GearTier, EntityMatcher, behavior/)
  ├─ net/              WaveHudPayload, TdNetwork
  └─ client/           renderer, wave HUD (client only)
 ```

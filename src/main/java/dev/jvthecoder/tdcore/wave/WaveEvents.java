@@ -1,8 +1,12 @@
 package dev.jvthecoder.tdcore.wave;
 
 import dev.jvthecoder.tdcore.TdCore;
+import dev.jvthecoder.tdcore.api.EnemyBehavior;
 import dev.jvthecoder.tdcore.core.CoreBlock;
 import dev.jvthecoder.tdcore.registry.TdRegistries;
+import dev.jvthecoder.tdcore.wave.goal.FollowLaneGoal;
+import dev.jvthecoder.tdcore.wave.role.EnemyRole;
+import dev.jvthecoder.tdcore.wave.role.EnemyRoles;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -17,6 +21,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -25,9 +30,13 @@ import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingKnockBackEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.level.ExplosionEvent;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
@@ -37,6 +46,7 @@ import java.util.List;
 /** Server-side game events for the wave system. */
 @EventBusSubscriber(modid = TdCore.MOD_ID)
 public final class WaveEvents {
+    private static final int TARGET_CHECK_TICKS = 20;
     /** Damage types that Warded mobs resist. Includes vanilla magic; compat modules add their own. */
     public static final TagKey<DamageType> MAGIC_DAMAGE = TagKey.create(Registries.DAMAGE_TYPE, TdCore.id("magic"));
     private static final int SPLIT_CHILDREN = 2;
@@ -55,6 +65,7 @@ public final class WaveEvents {
     @SubscribeEvent
     public static void onAddReloadListeners(AddReloadListenerEvent event) {
         event.addListener(new WaveDefinitions());
+        event.addListener(new EnemyRoles());
     }
 
     @SubscribeEvent
@@ -82,10 +93,59 @@ public final class WaveEvents {
 
     @SubscribeEvent
     public static void onIncomingDamage(LivingIncomingDamageEvent event) {
-        if (WaveMobs.isWaveMob(event.getEntity()) && WaveMobs.hasModifier(event.getEntity(), WaveModifier.WARDED)
-                && event.getSource().is(MAGIC_DAMAGE)) {
+        if (!WaveMobs.isWaveMob(event.getEntity())) {
+            return;
+        }
+        if (WaveMobs.hasModifier(event.getEntity(), WaveModifier.WARDED) && event.getSource().is(MAGIC_DAMAGE)) {
             event.setAmount(event.getAmount() * 0.5F);
         }
+        EnemyRole role = WaveMobs.role(event.getEntity());
+        if (role != null && event.getEntity() instanceof Mob mob) {
+            for (EnemyBehavior behavior : role.behaviors()) {
+                behavior.onIncomingDamage(mob, event);
+                if (event.isCanceled()) {
+                    return;
+                }
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onEntityTick(EntityTickEvent.Post event) {
+        if (event.getEntity() instanceof Mob mob && !mob.level().isClientSide() && mob.isAlive() && WaveMobs.isWaveMob(mob)) {
+            WaveMobs.tickRole(mob);
+            // A target that became unreachable (it walked behind a wall) is dropped, so the lane goes on.
+            if ((mob.tickCount + mob.getId()) % TARGET_CHECK_TICKS == 0 && mob.getTarget() != null
+                    && WaveMobs.cannotReach(mob, mob.getTarget())) {
+                mob.setTarget(null);
+            }
+        }
+    }
+
+    /** A mob breaking a block is braced: hits don't knock it off the wall. */
+    @SubscribeEvent
+    public static void onKnockBack(LivingKnockBackEvent event) {
+        if (WaveMobs.isWaveMob(event.getEntity()) && WaveMobs.roleData(event.getEntity()).getBoolean(FollowLaneGoal.DIGGING)) {
+            event.setCanceled(true);
+        }
+    }
+
+    /** Wave mobs don't switch to targets they can't reach, such as an archer shooting from behind a wall. */
+    @SubscribeEvent
+    public static void onChangeTarget(LivingChangeTargetEvent event) {
+        if (event.getEntity() instanceof Mob mob && !mob.level().isClientSide() && WaveMobs.isWaveMob(mob)
+                && event.getNewAboutToBeSetTarget() != null && WaveMobs.cannotReach(mob, event.getNewAboutToBeSetTarget())) {
+            event.setCanceled(true);
+        }
+    }
+
+    /** No explosion (Demolisher, creeper, TNT) breaks the Core or a Spawn Portal. */
+    @SubscribeEvent
+    public static void onExplosion(ExplosionEvent.Detonate event) {
+        event.getAffectedBlocks().removeIf(pos -> {
+            BlockState state = event.getLevel().getBlockState(pos);
+            return state.is(TdRegistries.CORE.get()) || state.is(TdRegistries.SPAWN_PORTAL.get());
+        });
     }
 
     @SubscribeEvent

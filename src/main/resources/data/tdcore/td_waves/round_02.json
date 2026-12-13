@@ -15,6 +15,13 @@
       "burst": 1,
       "interval_ticks": 160,
       "delay_ticks": 300
+    },
+    {
+      "role": "tdcore:runner",
+      "count": 2,
+      "burst": 2,
+      "interval_ticks": 200,
+      "delay_ticks": 300
     }
   ],
   "modifier_rolls": 0,
