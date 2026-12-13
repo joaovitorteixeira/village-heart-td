@@ -6,7 +6,7 @@ import dev.jvthecoder.tdcore.core.CoreBlock;
 import dev.jvthecoder.tdcore.core.CoreBlockEntity;
 import dev.jvthecoder.tdcore.unit.CommandBatonItem;
 import dev.jvthecoder.tdcore.unit.UnitEntity;
-import dev.jvthecoder.tdcore.wave.PathMarkerItem;
+import dev.jvthecoder.tdcore.wave.PathLensItem;
 import dev.jvthecoder.tdcore.wave.SpawnPortalBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
@@ -41,6 +41,8 @@ public final class TdRegistries {
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, TdCore.MOD_ID);
     public static final DeferredRegister<EntityType<?>> ENTITIES =
             DeferredRegister.create(Registries.ENTITY_TYPE, TdCore.MOD_ID);
+    public static final DeferredRegister<net.minecraft.world.inventory.MenuType<?>> MENUS =
+            DeferredRegister.create(Registries.MENU, TdCore.MOD_ID);
     public static final DeferredRegister<CreativeModeTab> TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, TdCore.MOD_ID);
     public static final DeferredRegister.DataComponents COMPONENTS =
@@ -68,19 +70,16 @@ public final class TdRegistries {
             BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_RED)
                     .strength(5.0F, 1200.0F)
-                    .lightLevel(state -> 7)
+                    .lightLevel(state -> 11)
+                    .noOcclusion()
                     .sound(SoundType.STONE)
                     .pushReaction(PushReaction.BLOCK)));
 
     public static final DeferredItem<BlockItem> SPAWN_PORTAL_ITEM = ITEMS.registerSimpleBlockItem("spawn_portal", SPAWN_PORTAL);
 
-    /** The Spawn Portal a Path Marker is editing. */
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<BlockPos>> SELECTED_PORTAL =
-            COMPONENTS.registerComponentType("selected_portal",
-                    b -> b.persistent(BlockPos.CODEC).networkSynchronized(BlockPos.STREAM_CODEC));
-
-    public static final DeferredItem<PathMarkerItem> PATH_MARKER = ITEMS.register("path_marker",
-            () -> new PathMarkerItem(new Item.Properties().stacksTo(1)));
+    /** Shows the monsters' route from each Spawn Portal to the Heart. */
+    public static final DeferredItem<PathLensItem> PATH_LENS = ITEMS.register("path_lens",
+            () -> new PathLensItem(new Item.Properties().stacksTo(1)));
 
     // ---- Units -------------------------------------------------------------------------------
 
@@ -101,6 +100,12 @@ public final class TdRegistries {
     public static final DeferredItem<CommandBatonItem> COMMAND_BATON = ITEMS.register("command_baton",
             () -> new CommandBatonItem(new Item.Properties().stacksTo(1)));
 
+    public static final DeferredItem<dev.jvthecoder.tdcore.guide.GuideBookItem> GUIDE_BOOK = ITEMS.register("guide_book",
+            () -> new dev.jvthecoder.tdcore.guide.GuideBookItem(new Item.Properties().stacksTo(1)));
+
+    public static final DeferredHolder<net.minecraft.world.inventory.MenuType<?>, net.minecraft.world.inventory.MenuType<dev.jvthecoder.tdcore.unit.UnitMenu>> UNIT_MENU =
+            MENUS.register("unit", () -> net.neoforged.neoforge.common.extensions.IMenuTypeExtension.create(dev.jvthecoder.tdcore.unit.UnitMenu::fromNetwork));
+
     // ---- Barracks ----------------------------------------------------------------------------
 
     public static final DeferredBlock<BarracksBlock> BARRACKS = BLOCKS.register("barracks_board", () -> new BarracksBlock(
@@ -118,9 +123,10 @@ public final class TdRegistries {
                     .title(Component.translatable("itemGroup.tdcore"))
                     .icon(() -> new ItemStack(CORE_ITEM.get()))
                     .displayItems((params, output) -> {
+                        output.accept(GUIDE_BOOK.get());
                         output.accept(CORE_ITEM.get());
                         output.accept(SPAWN_PORTAL_ITEM.get());
-                        output.accept(PATH_MARKER.get());
+                        output.accept(PATH_LENS.get());
                         output.accept(UNIT_SPAWN_EGG.get());
                         output.accept(BARRACKS_ITEM.get());
                         output.accept(COMMAND_BATON.get());
@@ -135,6 +141,7 @@ public final class TdRegistries {
         ITEMS.register(modBus);
         BLOCK_ENTITIES.register(modBus);
         ENTITIES.register(modBus);
+        MENUS.register(modBus);
         TABS.register(modBus);
         COMPONENTS.register(modBus);
     }

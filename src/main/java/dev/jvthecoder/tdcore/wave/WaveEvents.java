@@ -9,7 +9,9 @@ import dev.jvthecoder.tdcore.wave.role.EnemyRole;
 import dev.jvthecoder.tdcore.wave.role.EnemyRoles;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import org.joml.Vector3f;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -51,8 +53,11 @@ public final class WaveEvents {
     public static final TagKey<DamageType> MAGIC_DAMAGE = TagKey.create(Registries.DAMAGE_TYPE, TdCore.id("magic"));
     private static final int SPLIT_CHILDREN = 2;
     private static final int LANE_PARTICLE_TICKS = 10;
-    private static final double LANE_PARTICLE_SPACING = 1.5;
-    private static final int LANE_PARTICLE_MAX = 300;
+    private static final int LANE_PARTICLE_MAX = 600;
+    private static final int LANE_PARTICLE_RANGE = 64;
+    private static final DustParticleOptions ROUTE = new DustParticleOptions(new Vector3f(0.48F, 0.25F, 0.89F), 1.0F);
+    private static final DustParticleOptions ROUTE_BRIGHT = new DustParticleOptions(new Vector3f(0.25F, 0.88F, 0.82F), 1.3F);
+    private static final DustParticleOptions ROUTE_BLOCKED = new DustParticleOptions(new Vector3f(0.89F, 0.27F, 0.36F), 1.2F);
 
     private WaveEvents() {
     }
@@ -185,37 +190,44 @@ public final class WaveEvents {
 
     // ---- Lane preview ---------------------------------------------------------------------------
 
+    /** Holding the Path Lens shows each Portal's route: violet where mobs walk, red where they'll have to dig. */
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || player.tickCount % LANE_PARTICLE_TICKS != 0) {
             return;
         }
-        ItemStack held = player.getMainHandItem().is(TdRegistries.PATH_MARKER.get()) ? player.getMainHandItem() : player.getOffhandItem();
-        BlockPos portal = held.is(TdRegistries.PATH_MARKER.get()) ? held.get(TdRegistries.SELECTED_PORTAL.get()) : null;
-        if (portal == null) {
+        if (!player.getMainHandItem().is(TdRegistries.PATH_LENS.get()) && !player.getOffhandItem().is(TdRegistries.PATH_LENS.get())) {
             return;
-        }
-        WaveDirector director = WaveDirector.get(player.server);
-        if (!director.isPortal(portal)) {
-            return;
-        }
-        List<Vec3> points = new ArrayList<>();
-        points.add(Vec3.atBottomCenterOf(portal.above()));
-        director.getLane(portal).forEach(w -> points.add(Vec3.atBottomCenterOf(w)));
-        if (director.getCorePos() != null && player.level().dimension().equals(director.getCoreDimension())) {
-            points.add(Vec3.atCenterOf(director.getCorePos()));
         }
         ServerLevel level = player.serverLevel();
+        WaveDirector director = WaveDirector.get(player.server);
+        BlockPos core = director.getCorePos();
+        if (core == null || !level.dimension().equals(director.getCoreDimension())) {
+            return;
+        }
         int sent = 0;
-        for (int i = 0; i < points.size(); i++) {
-            Vec3 at = points.get(i).add(0, 0.3, 0);
-            level.sendParticles(player, ParticleTypes.END_ROD, true, at.x, at.y + 0.4, at.z, 1, 0, 0, 0, 0);
-            if (i + 1 < points.size()) {
-                Vec3 next = points.get(i + 1).add(0, 0.3, 0);
-                double length = at.distanceTo(next);
-                for (double d = LANE_PARTICLE_SPACING; d < length && sent < LANE_PARTICLE_MAX; d += LANE_PARTICLE_SPACING, sent++) {
-                    Vec3 p = at.lerp(next, d / length);
-                    level.sendParticles(player, ParticleTypes.HAPPY_VILLAGER, true, p.x, p.y, p.z, 1, 0, 0, 0, 0);
+        for (BlockPos portal : director.getPortals()) {
+            LaneRoutes.Route route = LaneRoutes.route(level, portal);
+            List<BlockPos> nodes = route.nodes();
+            for (int i = 0; i < nodes.size() && sent < LANE_PARTICLE_MAX; i++) {
+                BlockPos node = nodes.get(i);
+                if (node.distSqr(player.blockPosition()) > LANE_PARTICLE_RANGE * LANE_PARTICLE_RANGE) {
+                    continue;
+                }
+                // Every step, with a brighter marker every few steps to show the way it goes.
+                boolean beat = Math.floorMod(i - player.tickCount / LANE_PARTICLE_TICKS, 4) == 0;
+                level.sendParticles(player, beat ? ROUTE_BRIGHT : ROUTE, true,
+                        node.getX() + 0.5, node.getY() + 0.15, node.getZ() + 0.5, 1, 0, 0, 0, 0);
+                sent++;
+            }
+            if (!route.reachesCore() && !nodes.isEmpty()) {
+                // Walled in: a red line from where the route stops to the Heart, where mobs will dig.
+                Vec3 from = Vec3.atBottomCenterOf(nodes.getLast()).add(0, 0.5, 0);
+                Vec3 to = Vec3.atCenterOf(core);
+                double length = from.distanceTo(to);
+                for (double d = 0; d <= length && sent < LANE_PARTICLE_MAX; d += 0.5, sent++) {
+                    Vec3 p = from.lerp(to, length == 0 ? 0 : d / length);
+                    level.sendParticles(player, ROUTE_BLOCKED, true, p.x, p.y, p.z, 1, 0, 0, 0, 0);
                 }
             }
         }

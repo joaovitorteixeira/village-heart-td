@@ -2,7 +2,7 @@
 
 The Heart is the block you defend. When it falls, you lose.
 
-- **200 HP.** Players within 48 blocks see its health in a boss bar. Right-click it to see its status.
+- **200 HP.** Its health is shown in the round panel at the top left of the screen. Right-click it to see its status.
 - **Monsters go for it.** Wave monsters follow their lane to it. Other monsters within 32 blocks that have nothing
   else to fight walk to it too.
 - **Contact damage.** A monster touching the Heart damages it once per second, by that monster's attack damage.

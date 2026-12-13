@@ -17,6 +17,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -25,8 +28,16 @@ import org.jetbrains.annotations.Nullable;
  * placement order at the rounds set in config.
  */
 public class SpawnPortalBlock extends Block {
+    /** A small, low stone with a crystal on top; the rift itself is drawn above it by the client. */
+    private static final VoxelShape SHAPE = Shapes.or(Block.box(4, 0, 4, 12, 3, 12), Block.box(5.5, 3, 5.5, 10.5, 5, 10.5));
+
     public SpawnPortalBlock(Properties properties) {
         super(properties);
+    }
+
+    @Override
+    protected VoxelShape getShape(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, CollisionContext context) {
+        return SHAPE;
     }
 
     @Nullable
@@ -64,20 +75,14 @@ public class SpawnPortalBlock extends Block {
         super.onRemove(state, level, pos, newState, movedByPiston);
     }
 
-    /** A Path Marker click goes to the item (select the Portal), not to the status message below. */
-    @Override
-    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
-                                              InteractionHand hand, BlockHitResult hit) {
-        if (stack.is(TdRegistries.PATH_MARKER.get())) {
-            return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
-        }
-        return super.useItemOn(stack, state, level, pos, player, hand, hit);
-    }
-
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (level instanceof ServerLevel serverLevel) {
-            player.displayClientMessage(statusMessage(WaveDirector.get(serverLevel.getServer()), pos), false);
+            WaveDirector director = WaveDirector.get(serverLevel.getServer());
+            player.displayClientMessage(statusMessage(director, pos), false);
+            if (director.getCorePos() != null) {
+                player.displayClientMessage(PathLensItem.routeLine(serverLevel, pos, director.getPortals().indexOf(pos) + 1), false);
+            }
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
@@ -87,7 +92,7 @@ public class SpawnPortalBlock extends Block {
         Component opens = unlock < 0
                 ? Component.translatable("message.tdcore.portal_never_opens").withStyle(ChatFormatting.RED)
                 : Component.translatable("message.tdcore.portal_opens", unlock);
-        return Component.translatable("message.tdcore.portal_status", director.getLane(pos).size(), opens)
+        return Component.translatable("message.tdcore.portal_status", opens)
                 .withStyle(ChatFormatting.LIGHT_PURPLE);
     }
 }

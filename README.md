@@ -8,7 +8,7 @@ This covers **Milestone 1: Foundation**, **Milestone 2: Waves** and **Milestone 
 
 **Milestone 1**
 
-- **Heart of the Village** (Core block) with 200 HP, a boss bar for nearby players, and a status message on right-click.
+- **Heart of the Village** (Core block) with 200 HP (shown in the round panel at the top left), and a status message on right-click.
   Monsters within 32 blocks with nothing to fight walk to it, and monsters touching it damage it every second.
   At 0 HP it breaks and the server announces it.
 - **Villager unit** entity with its own **stat sheet**: base + flat + percent modifiers, times morale.
@@ -25,8 +25,9 @@ This covers **Milestone 1: Foundation**, **Milestone 2: Waves** and **Milestone 
   Sneak + use it with an empty hand is the **Start button** (skips the rest of Preparation).
 - **Spawn Portal** block: where monsters enter. Not within `portalMinDistance` (24) of the Core.
   Portals open in placement order at rounds 1, 6, 11 and 21. With no open Portal, mobs come from a ring around the Core.
-- **Path Marker** tool: draws a Portal's lane of waypoints, shown with particles while held.
-  Mobs path waypoint to waypoint, then to the Core. A mob that stops making progress (or whose path ends short at
+- **Path Lens** tool: shows each Portal's route to the Core as particles while held; use it to read route lengths.
+  Routes aren't drawn: `LaneRoutes` runs one long path search per Portal (refreshed every 2 s), so walls bend them.
+  Mobs walk a point 10 steps ahead along the route, then the Core. A mob that stops making progress (or whose path ends short at
   a wall) breaks the block in its way, braced against knockback, so walls slow a lane but can't seal the Core. Near
   a buried Core it digs toward it, including straight down. Melee wave mobs never take a target they can't reach.
 - **Scaling** (config): count = ⌊c₀·(1 + 0.15r)·(1 + 0.5(p − 1))⌋, health ×(1 + 0.08r), damage ×(1 + 0.05r).
@@ -49,7 +50,7 @@ This covers **Milestone 1: Foundation**, **Milestone 2: Waves** and **Milestone 
 - **Barracks Board**: every bed within 8 blocks houses one unit. A new unit is a **Recruit**; hand it a class
   kit near a board with a free bed (sword: Militia; sword + shield: Shieldbearer; bow: Archer; brewing stand: Cleric;
   spell book: Mage; wrench: Engineer). The items go into its hands and stay there, enchantments and all.
-- **Commander's Baton**: use it on a unit to select it, then on a block to move that unit's post.
+- **Command Sceptre**: use it on a unit to select it, then on a block to move that unit's post.
 
 **0.4.0: enemy roles**
 
@@ -101,10 +102,9 @@ it bumps the version, builds, runs the game tests with and without the compat mo
 
 1. Creative world, **Tower Defense** tab. Place the **Heart of the Village**. Round 1 starts in 10 minutes.
 2. Walk at least 24 blocks away and place a **Spawn Portal**.
-3. Hold the **Path Marker**, use it on the Portal, then on the ground along the route you want. Keep waypoints
-   under 32 blocks apart. Sneak + use in the air removes the last one.
+3. Hold the **Path Lens** to see the route monsters will take. Build walls to bend it.
 4. Place a **Barracks Board** with a few beds around it, spawn **Recruits** with the egg, and right-click them with
-   kit items (a sword for Militia, a bow for Archer...). Once trained, move them to the lane with the **Commander's Baton**.
+   kit items (a sword for Militia, a bow for Archer...). Once trained, move them to the lane with the **Command Sceptre**.
    Then `/gamemode survival`.
 5. Sneak + use the Heart (or `/td start`) to begin. `/td prep 30` shortens a later Preparation.
 
@@ -211,15 +211,15 @@ The game tests live in `src/test` and never ship in the jar. Each runs alone in 
 | `corebreaksatzerohealth` | The Core block breaks at 0 HP |
 | `unitstatssurvivesaveandload` | Class, level, modifiers and morale survive a save and reload with the same final stats |
 | `tenroundsplayendtoend` | **M2 gate**: rounds 1–10 from the shipped JSON each spawn their scaled count at the Portal, roll modifiers from round 5, clear and move on (mobs are killed as they appear) |
-| `mobfollowslanethenhitscore` | A wave mob walks both waypoints in order before it reaches and damages the Core |
+| `mobwalksroutearoundwall` | The route goes through the one gap in a wall, and a wave mob walks it to the Core without breaking the wall |
 | `mobsbreakthroughwalls` | A plank wall across the arena gets holed, and the mob reaches the Core |
 | `placementandlockrules` | One Core per world, Portal minimum distance, Portal unlock rounds, Core locks at round 1 |
-| `pathmarkerselectsportalandaddswaypoints` | Clicking the Portal with the Path Marker selects it, ground clicks add waypoints, sneak-click clears the lane |
+| `routefollowswalls` | A wall makes the route longer, and a sealed Core gives a route that stops short (mobs will dig) |
 | `scalingandmodifiers` | Count and health formulas, Armored and Swift, tier boundaries, tier template fallback |
 | `newheartafterdefeatmovesportalrule` | After a defeat a new Heart can be placed elsewhere, and Portal distance is measured from it |
 | `defeatendsrunandclearswave` | END_RUN: wave mobs removed, the run ends, a new Core starts a new run |
 | `defeatrestartsroundwhenconfigured` | RESTART_ROUND: the Core comes back at half HP and the lost round is next |
-| `directorsurvivessaveandload` | A mid-round save keeps state, round, queue, live mobs, modifiers, lanes and the Core |
+| `directorsurvivessaveandload` | A mid-round save keeps state, round, queue, live mobs, modifiers, Portals and the Core |
 | `hudpayloadroundtrip` | The HUD packet encodes and decodes unchanged |
 | `magecastsarsspellfromitsownmana` | **M3 gate**: a mage with mana for one cast hits a zombie with a real Ars spell and ends at 0 mana |
 | `magewithoutmanadoesnotcast` | No mana, no spell |
@@ -228,7 +228,7 @@ The game tests live in `src/test` and never ship in the jar. Each runs alone in 
 | `recruittrainsintoarcheratbarracks` | Bow on a Recruit at a one-bed Barracks: it trains into an Archer living there, and a second Recruit is refused |
 | `engineermansacreateturret` | A creative motor spins a Turret, a posted Engineer mans it, it fires a nugget into a zombie |
 | `unmannedturretdoesnotfire` | No Engineer, no shots |
-| `batonmovesaunitspost` | Baton: select a unit, click a block, the post moves |
+| `batonmovesaunitspost` | Sceptre: select a unit, click a block, the post moves |
 | `unitsweartheirclass` | Classes wear their profession outfit and hold their items; the badge follows the level |
 | `shieldbearerblocksfromthefront` | With a shield, front hits get blocked, back hits never; no shield, no blocks |
 | `shieldbearertauntsmonsters` | A zombie attacking a Militia turns on a nearby Shieldbearer |

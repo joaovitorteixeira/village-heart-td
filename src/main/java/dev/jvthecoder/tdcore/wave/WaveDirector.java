@@ -190,40 +190,9 @@ public final class WaveDirector extends SavedData {
         return portals.containsKey(pos);
     }
 
-    public List<BlockPos> getLane(BlockPos portal) {
-        List<BlockPos> lane = portals.get(portal);
-        return lane == null ? List.of() : List.copyOf(lane);
-    }
-
-    /** Appends a waypoint to a Portal's lane. Returns the new lane length, or -1 if it isn't a Portal. */
-    public int addWaypoint(BlockPos portal, BlockPos waypoint) {
-        List<BlockPos> lane = portals.get(portal);
-        if (lane == null) {
-            return -1;
-        }
-        lane.add(waypoint.immutable());
-        setDirty();
-        return lane.size();
-    }
-
-    public int removeLastWaypoint(BlockPos portal) {
-        List<BlockPos> lane = portals.get(portal);
-        if (lane == null) {
-            return -1;
-        }
-        if (!lane.isEmpty()) {
-            lane.removeLast();
-            setDirty();
-        }
-        return lane.size();
-    }
-
-    public void clearLane(BlockPos portal) {
-        List<BlockPos> lane = portals.get(portal);
-        if (lane != null && !lane.isEmpty()) {
-            lane.clear();
-            setDirty();
-        }
+    /** Every Spawn Portal, in the order they were placed. */
+    public List<BlockPos> getPortals() {
+        return List.copyOf(portals.keySet());
     }
 
     /** The round this Portal opens at, or -1 if it is not a Portal or there are more Portals than unlock rounds. */
@@ -588,10 +557,16 @@ public final class WaveDirector extends SavedData {
             maxHp = core.getMaxHealth();
         }
         int remaining = liveMobs.size() + queue.stream().mapToInt(s -> s.remaining).sum();
-        return new WaveHudPayload(state, state == WaveState.COMBAT ? round : round + 1, countdownTicks,
+        int shownRound = state == WaveState.COMBAT ? round : round + 1;
+        List<WaveHudPayload.PortalView> views = new ArrayList<>();
+        for (BlockPos portal : portals.keySet()) {
+            int unlock = unlockRoundOf(portal);
+            views.add(new WaveHudPayload.PortalView(portal, state != WaveState.DEFEAT && unlock > 0 && unlock <= shownRound));
+        }
+        return new WaveHudPayload(state, shownRound, countdownTicks,
                 remaining, waveTotal, modifiers.stream().map(WaveModifier::id).toList(),
                 state == WaveState.COMBAT ? roundRoles.stream().map(ResourceLocation::toString).toList() : List.of(),
-                hp, maxHp, isCoreLocked());
+                hp, maxHp, isCoreLocked(), corePos != null ? corePos : BlockPos.ZERO, views);
     }
 
     // ---- Accessors ------------------------------------------------------------------------------
@@ -628,10 +603,6 @@ public final class WaveDirector extends SavedData {
 
     public List<WaveModifier> getModifiers() {
         return List.copyOf(modifiers);
-    }
-
-    public Map<BlockPos, List<BlockPos>> getPortals() {
-        return java.util.Collections.unmodifiableMap(portals);
     }
 
     // ---- Saving -------------------------------------------------------------------------------

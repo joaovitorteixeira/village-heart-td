@@ -16,6 +16,8 @@ If nobody is online, the timer and spawns freeze until someone joins.
 ## Spawn Portals
 
 - Can't be placed within **24 blocks** of the Heart.
+- Each one shows a big rift standing above the block, facing the Heart. A Portal that isn't open yet is dark
+  and quiet; it lights up, swirls and hums when its round comes.
 - Open in the order you placed them: the 1st at round **1**, 2nd at round **6**, 3rd at round **11**, 4th at round
   **21**. A 5th Portal never opens.
 - With no open Portal, monsters appear in a ring around the Heart instead. Always place at least one.
@@ -23,8 +25,9 @@ If nobody is online, the timer and spawns freeze until someone joins.
 
 ## Lanes
 
-Draw a lane with the **Path Marker** (see [Getting started](getting-started.md#3-draw-the-lane)). Monsters walk each
-waypoint in order, then go to the Heart.
+Each Portal's lane is the shortest walk from it to the Heart, worked out by the game; hold the **Path Lens** to see it
+(see [Getting started](getting-started.md#3-look-at-the-path)). Walls and buildings bend it, so you shape lanes by
+building.
 
 A monster that stops making progress **breaks the block in its way**. Walls cost them time, but you can't fully
 seal the Heart.

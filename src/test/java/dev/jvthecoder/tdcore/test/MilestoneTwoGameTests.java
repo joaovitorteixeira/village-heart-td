@@ -7,6 +7,7 @@ import dev.jvthecoder.tdcore.net.WaveHudPayload;
 import dev.jvthecoder.tdcore.registry.TdRegistries;
 import dev.jvthecoder.tdcore.wave.WaveDefinition;
 import dev.jvthecoder.tdcore.wave.WaveDefinitions;
+import dev.jvthecoder.tdcore.wave.LaneRoutes;
 import dev.jvthecoder.tdcore.wave.WaveDirector;
 import dev.jvthecoder.tdcore.wave.WaveMobs;
 import dev.jvthecoder.tdcore.wave.WaveModifier;
@@ -121,33 +122,39 @@ public final class MilestoneTwoGameTests {
 
     // ---- Lanes ---------------------------------------------------------------------------------
 
-    /** A wave mob walks its lane's waypoints in order (not straight to the Core), then damages the Core. */
+    /**
+     * A wall with one gap: the route goes through the gap, and a wave mob walks it (around the wall, not
+     * through it) and damages the Core.
+     */
     @GameTest(template = TestArenas.ARENA_LARGE, timeoutTicks = 1500, batch = "m2_lane")
-    public static void mobFollowsLaneThenHitsCore(GameTestHelper helper) {
+    public static void mobWalksRouteAroundWall(GameTestHelper helper) {
         WaveDirector director = setUp(helper);
         CoreBlockEntity core = helper.getBlockEntity(CORE);
-        BlockPos first = new BlockPos(4, 1, 8);
-        BlockPos second = new BlockPos(4, 1, 20);
-        director.addWaypoint(helper.absolutePos(PORTAL), helper.absolutePos(first));
-        director.addWaypoint(helper.absolutePos(PORTAL), helper.absolutePos(second));
-        Zombie zombie = spawnWaveMob(helper, EntityType.ZOMBIE, 1, List.of());
+        TestArenas.border(helper, SIZE, 4, Blocks.BEDROCK);
+        // A wall across the middle with a gap at x = 3.
+        for (int x = 1; x < SIZE - 1; x++) {
+            if (x == 3) {
+                continue;
+            }
+            for (int y = 1; y <= 3; y++) {
+                helper.setBlock(x, y, 15, Blocks.OAK_PLANKS);
+            }
+        }
+        LaneRoutes.clear();
+        LaneRoutes.Route route = LaneRoutes.route(helper.getLevel(), helper.absolutePos(PORTAL));
+        helper.assertTrue(route.reachesCore(), "The route should reach the Core through the gap");
+        helper.assertTrue(route.nodes().stream().anyMatch(n -> n.equals(helper.absolutePos(new BlockPos(3, 1, 15)))),
+                "The route should pass through the gap at x = 3: " + route.nodes());
 
-        boolean[] reached = new boolean[2];
-        helper.onEachTick(() -> {
-            Vec3 at = helper.relativeVec(zombie.position());
-            if (!reached[0] && near(at, first)) {
-                reached[0] = true;
-            }
-            if (reached[0] && !reached[1] && near(at, second)) {
-                reached[1] = true;
-            }
-            if (core.getHealth() < core.getMaxHealth() && !reached[1]) {
-                helper.fail("Zombie reached the Core without walking its lane");
-            }
-        });
+        spawnWaveMob(helper, EntityType.ZOMBIE, 1, List.of());
         helper.succeedWhen(() -> {
-            helper.assertTrue(reached[0] && reached[1], "Zombie hasn't walked both waypoints");
             helper.assertTrue(core.getHealth() < core.getMaxHealth(), "Core not damaged yet");
+            for (int x = 1; x < SIZE - 1; x++) {
+                if (x != 3) {
+                    helper.assertTrue(!helper.getBlockState(new BlockPos(x, 1, 15)).isAir()
+                            && !helper.getBlockState(new BlockPos(x, 2, 15)).isAir(), "The zombie broke the wall at x = " + x + " instead of going around");
+                }
+            }
             director.reset(helper.getLevel().getServer());
         });
     }
@@ -205,31 +212,42 @@ public final class MilestoneTwoGameTests {
         });
     }
 
-    /**
-     * Right-clicking with the Path Marker, through the same block-then-item order the game uses:
-     * a click on the Portal selects it (the Portal must not swallow the click), clicks on the
-     * ground add waypoints, and sneak-clicking the Portal clears its lane.
-     */
+    /** The route bends when a wall goes up, and a sealed Core gives a route that stops short (mobs will dig). */
     @GameTest(template = TestArenas.ARENA_LARGE, batch = "m2_marker")
-    public static void pathMarkerSelectsPortalAndAddsWaypoints(GameTestHelper helper) {
-        WaveDirector director = setUp(helper);
+    public static void routeFollowsWalls(GameTestHelper helper) {
+        setUp(helper);
         BlockPos portal = helper.absolutePos(PORTAL);
-        Player player = helper.makeMockPlayer(GameType.CREATIVE);
-        ItemStack marker = new ItemStack(TdRegistries.PATH_MARKER.get());
-        player.setItemInHand(InteractionHand.MAIN_HAND, marker);
+        LaneRoutes.clear();
+        LaneRoutes.Route open = LaneRoutes.route(helper.getLevel(), portal);
+        helper.assertTrue(open.reachesCore(), "An open arena should have a full route");
 
-        helper.useBlock(PORTAL, player);
-        helper.assertTrue(portal.equals(marker.get(TdRegistries.SELECTED_PORTAL.get())),
-                "Clicking the Portal with the Path Marker did not select it");
+        // A wall across the straight line makes the route longer.
+        for (int x = 8; x <= 22; x++) {
+            for (int y = 1; y <= 3; y++) {
+                helper.setBlock(x, y, 15, Blocks.OAK_PLANKS);
+            }
+        }
+        LaneRoutes.clear();
+        LaneRoutes.Route bent = LaneRoutes.route(helper.getLevel(), portal);
+        helper.assertTrue(bent.reachesCore() && bent.length() > open.length(),
+                "The wall should bend the route: " + open.length() + " -> " + bent.length() + " " + bent.nodes().stream().map(helper::relativePos).toList());
 
-        helper.useBlock(new BlockPos(15, 0, 10), player);
-        helper.useBlock(new BlockPos(15, 0, 18), player);
-        helper.assertTrue(director.getLane(portal).size() == 2,
-                "Expected 2 waypoints, got " + director.getLane(portal).size());
-
-        player.setShiftKeyDown(true);
-        helper.useBlock(PORTAL, player);
-        helper.assertTrue(director.getLane(portal).isEmpty(), "Sneak-clicking the Portal did not clear the lane");
+        // Seal the Core in a box: the route stops short.
+        BlockPos c = CORE;
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                for (int y = 1; y <= 3; y++) {
+                    if (Math.abs(dx) == 2 || Math.abs(dz) == 2) {
+                        helper.setBlock(c.getX() + dx, y, c.getZ() + dz, Blocks.BEDROCK);
+                    }
+                }
+                helper.setBlock(c.getX() + dx, 4, c.getZ() + dz, Blocks.BEDROCK);
+            }
+        }
+        LaneRoutes.clear();
+        LaneRoutes.Route sealed = LaneRoutes.route(helper.getLevel(), portal);
+        helper.assertTrue(!sealed.reachesCore() && !sealed.nodes().isEmpty(), "A sealed Core should give a route that stops short");
+        WaveDirector.get(helper.getLevel().getServer()).reset(helper.getLevel().getServer());
         helper.succeed();
     }
 
@@ -343,7 +361,6 @@ public final class MilestoneTwoGameTests {
     public static void directorSurvivesSaveAndLoad(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         WaveDirector director = setUp(helper);
-        director.addWaypoint(helper.absolutePos(PORTAL), helper.absolutePos(new BlockPos(4, 1, 8)));
         director.setNextRound(level.getServer(), 7, 1);
 
         helper.runAfterDelay(30, () -> {
@@ -354,7 +371,7 @@ public final class MilestoneTwoGameTests {
             helper.assertTrue(copy.getWaveTotal() == director.getWaveTotal(), "Wave total lost");
             helper.assertTrue(copy.hudPayload(level).mobsLeft() == director.hudPayload(level).mobsLeft(), "Queue lost");
             helper.assertTrue(copy.getModifiers().equals(director.getModifiers()), "Modifiers lost");
-            helper.assertTrue(copy.getLane(helper.absolutePos(PORTAL)).equals(director.getLane(helper.absolutePos(PORTAL))), "Lane lost");
+            helper.assertTrue(copy.getPortals().equals(director.getPortals()), "Portals lost");
             helper.assertTrue(helper.absolutePos(CORE).equals(copy.getCorePos()), "Core position lost");
             director.reset(level.getServer());
             helper.succeed();
@@ -365,7 +382,9 @@ public final class MilestoneTwoGameTests {
     @GameTest(template = TestArenas.ARENA, batch = "m2_hud")
     public static void hudPayloadRoundTrip(GameTestHelper helper) {
         WaveHudPayload sent = new WaveHudPayload(WaveState.COMBAT, 7, 123, 18, 40,
-                List.of("armored", "swift"), List.of("tdcore:digger", "tdcore:brute"), 150, 200, true);
+                List.of("armored", "swift"), List.of("tdcore:digger", "tdcore:brute"), 150, 200, true,
+                new BlockPos(4, 64, -9), List.of(new WaveHudPayload.PortalView(new BlockPos(30, 64, 2), true),
+                        new WaveHudPayload.PortalView(new BlockPos(-40, 70, 12), false)));
         RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess(), ConnectionType.NEOFORGE);
         WaveHudPayload.STREAM_CODEC.encode(buf, sent);
         WaveHudPayload received = WaveHudPayload.STREAM_CODEC.decode(buf);
@@ -397,11 +416,5 @@ public final class MilestoneTwoGameTests {
         WaveMobs.prepare(mob, round, helper.absolutePos(PORTAL), 0, modifiers, false);
         level.addFreshEntity(mob);
         return mob;
-    }
-
-    private static boolean near(Vec3 relative, BlockPos waypoint) {
-        double dx = relative.x - (waypoint.getX() + 0.5);
-        double dz = relative.z - (waypoint.getZ() + 0.5);
-        return dx * dx + dz * dz <= 2.5 * 2.5;
     }
 }

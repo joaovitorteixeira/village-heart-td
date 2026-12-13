@@ -40,6 +40,8 @@ neoForge {
             if (project.hasProperty('quickPlay')) {
                 programArguments.addAll('--quickPlaySingleplayer', project.property('quickPlay').toString())
             }
+            // Lets a script drive the dev client and take screenshots (src/test/.../dev/DevBridge.java).
+            systemProperty 'tdcore.devbridge', 'true'
         }
         server {
             server()

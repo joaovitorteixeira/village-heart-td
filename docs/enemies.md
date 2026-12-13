@@ -72,8 +72,8 @@ Kill it and the buff wears off in a couple of seconds.
 ### Warp Mage
 
 An Evoker that only uses its fang attack (no Vexes). When its lane is blocked for about 2 seconds it starts
-channeling: purple particles and a rising sound for 1.5 seconds. Then it teleports up to 12 blocks toward its next
-waypoint or the Heart, to any spot it fits in, including inside your walls and buildings. Any damage while it
+channeling: purple particles and a rising sound for 1.5 seconds. Then it teleports up to 12 blocks toward the next
+stretch of its path or the Heart, to any spot it fits in, including inside your walls and buildings. Any damage while it
 channels cancels the teleport. After a teleport it waits 10 seconds before it can warp again; while it waits, it
 breaks blocks like any monster. It never teleports on an open lane.
 

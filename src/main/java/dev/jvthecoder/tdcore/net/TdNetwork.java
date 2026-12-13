@@ -12,7 +12,7 @@ import org.jetbrains.annotations.Nullable;
  */
 @EventBusSubscriber(modid = TdCore.MOD_ID)
 public final class TdNetwork {
-    private static final String VERSION = "1";
+    private static final String VERSION = "2";
 
     /** Last HUD state the client received, or null if none yet (read by the client HUD layer). */
     @Nullable
@@ -23,8 +23,10 @@ public final class TdNetwork {
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar(VERSION).playToClient(WaveHudPayload.TYPE, WaveHudPayload.STREAM_CODEC,
-                (payload, context) -> clientHud = payload);
+        event.registrar(VERSION)
+                .playToClient(WaveHudPayload.TYPE, WaveHudPayload.STREAM_CODEC, (payload, context) -> clientHud = payload)
+                .playToServer(RenameUnitPayload.TYPE, RenameUnitPayload.STREAM_CODEC,
+                        (payload, context) -> payload.handle(context.player()));
     }
 
     @Nullable

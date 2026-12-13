@@ -11,9 +11,10 @@ and 21.
 The Heart must be placed first, in the same dimension, and the Portal must be at least 24 blocks from it. The
 message when placing tells you which.
 
-**Using the Path Marker on the Portal doesn't select it.**
-Make sure you're holding the Path Marker in your main hand and clicking the Portal block itself. You should see
-"Editing the Portal at…" and particles along the lane.
+**The Path Lens shows no trail.**
+The Heart of the Village and at least one Spawn Portal must be placed, in the same dimension, and the trail only shows
+within 64 blocks of you. Use the Lens to read each path's length; "no path found nearby" means the Portal and the Heart
+are too far apart or separated by something the search can't get around.
 
 **I right-clicked a Recruit with an item and nothing happened.**
 Only kit items work: any sword, a shield, a bow, a brewing stand, an Ars spell book or a Create wrench. If the
@@ -48,7 +49,7 @@ blocks, and a visible monster within 16 blocks.
 They need Ars Nouveau and Create installed. Without them the classes are skipped.
 
 **A unit wandered off its post.**
-Use the Commander's Baton: click the unit, then the block it should guard.
+Use the Command Sceptre: click the unit, then the block it should guard.
 
 **Can units hurt me?**
 No. Units never target players, and their arrows and spells pass through you.

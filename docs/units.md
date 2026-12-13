@@ -28,7 +28,7 @@ Every unit has a **post**, a block it guards.
 
 - It attacks monsters within its **Range** of the post, and ignores monsters outside it.
 - When idle, or if it chases too far (more than 4 blocks past its range), it walks back to its post.
-- Move a post with the **Commander's Baton**: use it on the unit, then on a block. The unit goes to the block on the
+- Move a post with the **Command Sceptre**: use it on the unit, then on a block. The unit goes to the block on the
   face you clicked.
 - After training, the post is wherever the unit finished, next to the Barracks. Remember to move it.
 

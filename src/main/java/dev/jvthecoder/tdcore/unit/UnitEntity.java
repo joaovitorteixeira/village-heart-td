@@ -1,5 +1,10 @@
 package dev.jvthecoder.tdcore.unit;
 
+import dev.jvthecoder.tdcore.net.UnitInfoPayload;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.SimpleMenuProvider;
+import java.util.Optional;
+
 import dev.jvthecoder.tdcore.api.UnitAttack;
 import dev.jvthecoder.tdcore.api.UnitResource;
 import dev.jvthecoder.tdcore.barracks.Training;
@@ -10,7 +15,6 @@ import dev.jvthecoder.tdcore.unit.goal.TrainAtBarracksGoal;
 import dev.jvthecoder.tdcore.unit.goal.UnitMeleeAttackGoal;
 import dev.jvthecoder.tdcore.unit.goal.UnitRangedAttackGoal;
 import dev.jvthecoder.tdcore.unit.goal.UnitSupportGoal;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -35,7 +39,6 @@ import net.minecraft.core.Holder;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -57,12 +60,12 @@ import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -81,6 +84,7 @@ public class UnitEntity extends PathfinderMob implements VillagerDataHolder {
     private static final EntityDataAccessor<VillagerData> DATA_LOOK =
             SynchedEntityData.defineId(UnitEntity.class, EntityDataSerializers.VILLAGER_DATA);
     private static final int TAUNT_INTERVAL = 40;
+    public static final int MAX_NAME = 32;
 
     private final StatSheet stats = new StatSheet();
     private ResourceLocation classId = UnitClasses.RECRUIT_ID;
@@ -530,6 +534,18 @@ public class UnitEntity extends PathfinderMob implements VillagerDataHolder {
             return super.mobInteract(player, hand);
         }
         ItemStack held = player.getItemInHand(hand);
+        if (held.getItem() instanceof ArmorItem armor && UnitClasses.kitSlotFor(held) == null) {
+            if (!level().isClientSide()) {
+                wearArmor(player, held, armor.getEquipmentSlot());
+            }
+            return InteractionResult.sidedSuccess(level().isClientSide());
+        }
+        if (held.isEmpty() && player.isShiftKeyDown()) {
+            if (!level().isClientSide()) {
+                takeOffArmor(player);
+            }
+            return InteractionResult.sidedSuccess(level().isClientSide());
+        }
         if (!held.isEmpty()) {
             if (UnitClasses.kitSlotFor(held) == null) {
                 return super.mobInteract(player, hand);
@@ -539,35 +555,66 @@ public class UnitEntity extends PathfinderMob implements VillagerDataHolder {
             }
             return InteractionResult.sidedSuccess(level().isClientSide());
         }
-        if (!level().isClientSide()) {
-            player.sendSystemMessage(statusHeader());
-            player.sendSystemMessage(Component.literal(String.format(Locale.ROOT,
-                    "Health %.0f/%.0f  Armor %.1f  Damage %.1f  Attack speed %.2f/s  Range %.0f  Morale %.2f",
+        if (player instanceof ServerPlayer serverPlayer) {
+            Optional<Component> status = training != null ? Optional.of(training.status())
+                    : isRecruit() ? Optional.of(Component.translatable("message.tdcore.recruit_hint")) : Optional.empty();
+            String resourceKey = getUnitClass().resource().map(UnitEntity::resourceKey).orElse("");
+            UnitInfoPayload info = new UnitInfoPayload(getId(),
+                    getCustomName() != null ? getCustomName().getString() : "", getUnitClass().translationKey(),
+                    unitLevel, MAX_LEVEL, xp, unitLevel >= MAX_LEVEL ? 0 : xpToNextLevel(),
                     getHealth(), getMaxHealth(),
-                    stats.get(StatType.ARMOR),
-                    stats.get(StatType.DAMAGE),
-                    stats.get(StatType.ATTACK_SPEED),
-                    stats.get(StatType.RANGE),
-                    stats.getMorale())));
-            getUnitClass().resource().ifPresent(spec -> player.sendSystemMessage(Component.translatable(
-                    "message.tdcore.unit_resource",
-                    Component.translatable(resourceKey(spec)),
-                    String.format(Locale.ROOT, "%.0f", resource),
-                    String.format(Locale.ROOT, "%.0f", getResourceCapacity())).withStyle(ChatFormatting.AQUA)));
-            if (training != null) {
-                player.sendSystemMessage(training.status().withStyle(ChatFormatting.YELLOW));
-            } else if (isRecruit()) {
-                player.sendSystemMessage(Component.translatable("message.tdcore.recruit_hint").withStyle(ChatFormatting.GRAY));
-            }
+                    (float) getArmorValue(), (float) stats.get(StatType.DAMAGE),
+                    (float) stats.get(StatType.ATTACK_SPEED), (float) stats.get(StatType.RANGE),
+                    resourceKey, (float) resource, (float) getResourceCapacity(),
+                    getMainHandItem().copy(), getOffhandItem().copy(),
+                    getItemBySlot(EquipmentSlot.HEAD).copy(), getItemBySlot(EquipmentSlot.CHEST).copy(),
+                    getItemBySlot(EquipmentSlot.LEGS).copy(), getItemBySlot(EquipmentSlot.FEET).copy(), status);
+            serverPlayer.openMenu(new SimpleMenuProvider((id, inventory, p) -> new UnitMenu(id, inventory, this, info),
+                    getDisplayName()), buf -> UnitInfoPayload.STREAM_CODEC.encode(buf, info));
         }
         return InteractionResult.sidedSuccess(level().isClientSide());
     }
 
-    private MutableComponent statusHeader() {
-        return Component.translatable(getUnitClass().translationKey())
-                .withStyle(ChatFormatting.GOLD)
-                .append(Component.literal(String.format(Locale.ROOT, "  Level %d  (%d/%d XP)",
-                        unitLevel, xp, unitLevel >= MAX_LEVEL ? 0 : xpToNextLevel())).withStyle(ChatFormatting.GRAY));
+    /** Puts the held armor piece on, handing back whatever the unit wore in that slot. */
+    private void wearArmor(Player player, ItemStack held, EquipmentSlot slot) {
+        ItemStack previous = getItemBySlot(slot);
+        setItemSlot(slot, held.copyWithCount(1));
+        setDropChance(slot, 2.0F); // the player's gear always drops back
+        if (!player.getAbilities().instabuild) {
+            held.shrink(1);
+        }
+        if (!previous.isEmpty() && !player.getInventory().add(previous)) {
+            player.drop(previous, false);
+        }
+        player.displayClientMessage(Component.translatable("message.tdcore.unit_wears",
+                Component.translatable(getUnitClass().translationKey()), getItemBySlot(slot).getHoverName()), true);
+    }
+
+    /** Names the unit from its sheet; the name shows over its head like a name tag's. */
+    public void rename(String name) {
+        String clean = name.strip();
+        if (clean.length() > MAX_NAME) {
+            clean = clean.substring(0, MAX_NAME);
+        }
+        setCustomName(clean.isEmpty() ? null : Component.literal(clean));
+        setCustomNameVisible(!clean.isEmpty());
+    }
+
+    /** Sneak + empty hand: the unit hands all its armor back. */
+    private void takeOffArmor(Player player) {
+        int count = 0;
+        for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+            ItemStack worn = getItemBySlot(slot);
+            if (!worn.isEmpty()) {
+                setItemSlot(slot, ItemStack.EMPTY);
+                if (!player.getInventory().add(worn)) {
+                    player.drop(worn, false);
+                }
+                count++;
+            }
+        }
+        player.displayClientMessage(Component.translatable(count > 0 ? "message.tdcore.unit_armor_removed"
+                : "message.tdcore.unit_no_armor"), true);
     }
 
     private static String resourceKey(UnitResource.Spec spec) {
