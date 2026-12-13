@@ -4,7 +4,7 @@ Defend the **Heart of the Village** from rounds of monsters. Build lanes, train 
 them along the path and keep the Heart alive as long as you can.
 
 > This guide is for players. Modpack and mod developers: see the [developer README](../README.md).
-> It describes version **0.3.2** (Milestone 3). Things marked *coming later* don't exist yet.
+> It describes version **0.3.3** (Milestone 3). Things marked *coming later* don't exist yet.
 
 ## Start here
 

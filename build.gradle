@@ -11,6 +11,22 @@ base {
     archivesName = mod_id
 }
 
+// neoforge.mods.toml says version = "${mod_version}": fill it in from gradle.properties, so the version
+// Minecraft shows in the Mods list always matches the jar.
+tasks.named('processResources', ProcessResources).configure {
+    def props = [mod_version: mod_version]
+    inputs.properties(props)
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand(props)
+    }
+}
+
+tasks.named('jar', Jar).configure {
+    manifest {
+        attributes('Implementation-Title': mod_id, 'Implementation-Version': mod_version)
+    }
+}
+
 // Minecraft 1.21.1 ships with Java 21.
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 

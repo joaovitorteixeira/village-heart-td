@@ -74,6 +74,14 @@ The wrapper uses Gradle 9.1.0 and ModDevGradle 2.0.148. If Gradle complains abou
 Building needs a full **JDK 21** (with `javac`), not only a Java runtime: NeoForge recompiles Minecraft during setup
 and fails with `release version 21 not supported` on a JRE.
 
+## Test builds
+
+The mod version is `mod_version` in `gradle.properties`; the build writes it into `neoforge.mods.toml`, so
+Minecraft's Mods list shows it. To hand out a build, use the Claude Code skill in `.claude/skills/build/` (`/build`):
+it bumps the version, builds, runs the game tests with and without the compat mods, and runs
+`.claude/skills/build/package.sh` to put the jar, the compat jars and the player docs into
+`../tdcore-builds/<version>/` and a zip.
+
 ## Play a run
 
 1. Creative world, **Tower Defense** tab. Place the **Heart of the Village**. Round 1 starts in 10 minutes.

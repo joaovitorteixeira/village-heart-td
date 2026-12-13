@@ -4,7 +4,7 @@ license = "All Rights Reserved"
 
 [[mods]]
 modId = "tdcore"
-version = "0.1.0"
+version = "${mod_version}"
 displayName = "Tower Defense Core"
 authors = "João Vitor Teixeira"
 description = '''
