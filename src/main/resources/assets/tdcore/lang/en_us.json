@@ -63,7 +63,7 @@
   "message.tdcore.unit_resource": "%s: %s/%s",
   "message.tdcore.recruit_hint": "Use a class's training item on this Recruit near a Barracks Board to train it",
   "message.tdcore.training_status": "Training as %s: %s%% (%ss left)",
-  "message.tdcore.training_not_recruit": "Only Recruits can train into a class",
+  "message.tdcore.training_not_recruit": "Trained units only swap items of their own class (a better weapon, for example)",
   "message.tdcore.training_busy": "This Recruit is already training",
   "message.tdcore.training_no_barracks": "No Barracks Board within %s blocks",
   "message.tdcore.training_no_bed": "The Barracks is full (%s/%s beds). Place more beds near the board",
@@ -80,5 +80,11 @@
   "unit.resource.tdcore.rotational_charge": "Charge",
   "message.tdcore.turret_status": "Turret: %s RPM, %s nuggets, %s",
   "message.tdcore.turret_manned": "manned",
-  "message.tdcore.turret_unmanned": "no Engineer posted within 3 blocks"
+  "message.tdcore.turret_unmanned": "no Engineer posted within 3 blocks",
+  "unit.tdcore.shieldbearer": "Shieldbearer",
+  "entity.tdcore.turret_shot": "Turret Shot",
+  "message.tdcore.turret_stats": "Damage %s, range %s, shot speed %s blocks/s, %s shots/s",
+  "message.tdcore.training_kit_incomplete": "Holding it. Hand over the rest of a class kit to start training: %s",
+  "message.tdcore.training_switched": "Kit complete: now training as %s instead (%ss at the Barracks)",
+  "message.tdcore.unit_takes_item": "The %s now uses %s"
 }

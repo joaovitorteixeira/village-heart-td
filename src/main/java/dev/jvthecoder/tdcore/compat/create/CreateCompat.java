@@ -6,6 +6,8 @@ import dev.jvthecoder.tdcore.api.TdApi;
 import dev.jvthecoder.tdcore.api.UnitResource;
 import dev.jvthecoder.tdcore.registry.TdRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -34,6 +36,7 @@ public final class CreateCompat {
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(TdCore.MOD_ID);
     private static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, TdCore.MOD_ID);
+    private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, TdCore.MOD_ID);
     private static final DeferredRegister<UnitResource> RESOURCES = DeferredRegister.create(TdApi.UNIT_RESOURCE_KEY, TdCore.MOD_ID);
 
     public static final DeferredBlock<TurretBlock> TURRET = BLOCKS.register("turret", () -> new TurretBlock(
@@ -49,6 +52,13 @@ public final class CreateCompat {
             BLOCK_ENTITIES.register("turret", () -> BlockEntityType.Builder.of(
                     (pos, state) -> new TurretBlockEntity(CreateCompat.TURRET_BE.get(), pos, state), TURRET.get()).build(null));
 
+    public static final DeferredHolder<EntityType<?>, EntityType<TurretShot>> TURRET_SHOT = ENTITIES.register("turret_shot",
+            () -> EntityType.Builder.<TurretShot>of(TurretShot::new, MobCategory.MISC)
+                    .sized(0.25F, 0.25F)
+                    .clientTrackingRange(4)
+                    .updateInterval(10)
+                    .build("turret_shot"));
+
     static {
         RESOURCES.register("rotational_charge", RotationalChargeResource::new);
     }
@@ -60,6 +70,7 @@ public final class CreateCompat {
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
         BLOCK_ENTITIES.register(modBus);
+        ENTITIES.register(modBus);
         RESOURCES.register(modBus);
         modBus.addListener(CreateCompat::setup);
         modBus.addListener(CreateCompat::registerCapabilities);

@@ -4,7 +4,10 @@ import dev.jvthecoder.tdcore.TdCore;
 import dev.jvthecoder.tdcore.net.TdNetwork;
 import dev.jvthecoder.tdcore.registry.TdRegistries;
 import net.neoforged.api.distmarker.Dist;
+import dev.jvthecoder.tdcore.compat.Compat;
+import dev.jvthecoder.tdcore.compat.create.CreateClientCompat;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
@@ -20,6 +23,9 @@ public final class TdClient {
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(TdRegistries.UNIT.get(), UnitRenderer::new);
+        if (ModList.get().isLoaded(Compat.CREATE)) {
+            CreateClientCompat.registerRenderers(event);
+        }
     }
 
     @SubscribeEvent

@@ -1,6 +1,6 @@
 {
   "requires_mod": "ars_nouveau",
-  "training": { "item": "ars_nouveau:novice_spell_book", "coins": 120, "ticks": 2400 },
+  "training": { "items": { "mainhand": ["ars_nouveau:novice_spell_book", "ars_nouveau:apprentice_spell_book", "ars_nouveau:archmage_spell_book", "ars_nouveau:creative_spell_book"] }, "coins": 120, "ticks": 2400 },
   "resource": { "type": "tdcore:mana", "max": 100, "regen": 2.0 },
   "attack": { "type": "tdcore:ars_spell", "spell": ["projectile", "harm", "amplify"], "cooldown_ticks": 30 },
   "base_stats": {
@@ -9,5 +9,6 @@
   },
   "per_level": { "max_health": 1, "max_mana": 8, "spell_power": 0.03 },
   "equipment": { "mainhand": "ars_nouveau:novice_spell_book" },
-  "promotes_to": [ { "class": "tdcore:arcanist", "level": 10 } ]
+  "promotes_to": [ { "class": "tdcore:arcanist", "level": 10 } ],
+  "profession": "minecraft:librarian"
 }

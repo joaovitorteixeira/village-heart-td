@@ -2,6 +2,9 @@ package dev.jvthecoder.tdcore.compat.arsnouveau;
 
 import com.hollingsworth.arsnouveau.api.registry.GlyphRegistry;
 import com.hollingsworth.arsnouveau.api.spell.AbstractSpellPart;
+import com.hollingsworth.arsnouveau.api.registry.SpellCasterRegistry;
+import com.hollingsworth.arsnouveau.api.spell.AbstractCastMethod;
+import com.hollingsworth.arsnouveau.api.spell.AbstractCaster;
 import com.hollingsworth.arsnouveau.api.spell.Spell;
 import com.hollingsworth.arsnouveau.api.spell.SpellContext;
 import com.hollingsworth.arsnouveau.api.spell.SpellResolver;
@@ -79,26 +82,50 @@ public final class ArsSpellAttack implements UnitAttack {
         return spell;
     }
 
-    /** Mana one cast costs before Ars' cost events. */
+    /** Mana one cast of the class spell costs before Ars' cost events. */
     public int cost() {
         Spell s = spell();
         return s == null ? Integer.MAX_VALUE : s.getCost();
     }
 
+    /**
+     * What this unit casts: the spell selected in the spell book it holds, if that spell is valid,
+     * starts with a form, and fits in the unit's mana pool. Otherwise the class spell. So a book
+     * inscribed with a stronger spell makes a stronger (and hungrier) mage.
+     */
+    @Nullable
+    public Spell spellFor(UnitEntity unit) {
+        AbstractCaster<?> caster = SpellCasterRegistry.from(unit.getMainHandItem());
+        if (caster != null) {
+            Spell held = caster.getSpell();
+            if (!held.isEmpty() && held.isValid() && held.unsafeList().getFirst() instanceof AbstractCastMethod
+                    && held.getCost() <= unit.getResourceCapacity()) {
+                return held;
+            }
+        }
+        return spell();
+    }
+
+    /** Mana this unit's next cast costs. */
+    public int costFor(UnitEntity unit) {
+        Spell s = spellFor(unit);
+        return s == null ? Integer.MAX_VALUE : s.getCost();
+    }
+
     @Override
     public boolean canAttack(UnitEntity unit, LivingEntity target) {
-        return spell() != null && unit.getResourceAmount() >= cost();
+        return spellFor(unit) != null && unit.getResourceAmount() >= costFor(unit);
     }
 
     @Override
     public boolean attack(UnitEntity unit, LivingEntity target) {
-        Spell s = spell();
+        Spell s = spellFor(unit);
         if (s == null) {
             return false;
         }
         unit.faceTarget(target);
         SpellResolver resolver = new SpellResolver(new SpellContext(unit.level(), s, unit, new UnitSpellCaster(unit))).withSilent(true);
-        return resolver.onCast(ItemStack.EMPTY, unit.level());
+        return resolver.onCast(unit.getMainHandItem(), unit.level());
     }
 
     @Override

@@ -1,5 +1,7 @@
 # Recruit
 
+**Looks like:** a villager in plain clothes.
+
 Every new unit. A Recruit can't do much: it fights with its fists and exists to be [trained](../barracks.md).
 
 | Stat | Level 1 | Per level |

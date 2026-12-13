@@ -4,7 +4,9 @@
 
 Casts a real Ars Nouveau spell at monsters, paid from its own mana.
 
-**Train:** Novice Spell Book, 2 minutes at a Barracks.
+**Train:** give it any Ars Nouveau spell book, 2 minutes at a Barracks.
+
+**Looks like:** a librarian (red hat) reading its spell book.
 
 | Stat | Level 1 | Per level | Level 10 |
 | --- | --- | --- | --- |
@@ -16,6 +18,10 @@ Casts a real Ars Nouveau spell at monsters, paid from its own mana.
 | Health Regen | 0.2/s | | 0.2/s |
 
 ## The spell
+
+**Its own book first.** If the book you gave it has a spell selected, the Mage casts that spell, as long as it
+starts with a form (Projectile works best) and costs no more than its maximum mana. Change the selected spell
+before handing the book over. Otherwise it casts its class spell:
 
 **Projectile → Harm → Amplify**: a magic bolt that deals about **7 damage**.
 

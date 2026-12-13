@@ -4,7 +4,7 @@ Defend the **Heart of the Village** from rounds of monsters. Build lanes, train 
 them along the path and keep the Heart alive as long as you can.
 
 > This guide is for players. Modpack and mod developers: see the [developer README](../README.md).
-> It describes version **0.3.0** (Milestone 3). Things marked *coming later* don't exist yet.
+> It describes version **0.3.2** (Milestone 3). Things marked *coming later* don't exist yet.
 
 ## Start here
 
@@ -23,6 +23,7 @@ them along the path and keep the Heart alive as long as you can.
 | --- | --- | --- | --- |
 | [Recruit](classes/recruit.md) | Untrained, fights weakly | (every new unit) | |
 | [Militia](classes/militia.md) | Melee guard | Iron Sword | |
+| [Shieldbearer](classes/shieldbearer.md) | Tank: blocks and taunts | Shield | |
 | [Archer](classes/archer.md) | Ranged damage | Bow | |
 | [Cleric](classes/cleric.md) | Healer | Brewing Stand | |
 | [Apprentice Mage](classes/apprentice-mage.md) | Magic damage | Novice Spell Book | Ars Nouveau |

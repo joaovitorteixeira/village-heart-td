@@ -7,6 +7,7 @@ import dev.jvthecoder.tdcore.TdCore;
 import dev.jvthecoder.tdcore.stat.StatType;
 import dev.jvthecoder.tdcore.unit.attack.MeleeAttack;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
@@ -34,7 +35,7 @@ public final class UnitClasses extends SimpleJsonResourceReloadListener {
             MeleeAttack.INSTANCE,
             Map.of(StatType.MAX_HEALTH, 16.0, StatType.DAMAGE, 1.0, StatType.ATTACK_SPEED, 1.0, StatType.RANGE, 8.0,
                     StatType.MOVEMENT_SPEED, 0.3, StatType.HEALTH_REGEN, 0.1),
-            Map.of(), Map.of(), List.of());
+            Map.of(), Map.of(), List.of(), UnitClass.NO_PROFESSION);
 
     private static volatile Map<ResourceLocation, UnitClass> byId = Map.of(RECRUIT_ID, FALLBACK_RECRUIT);
     /** Goes up on every reload, so units know to look their class up again. */
@@ -81,14 +82,41 @@ public final class UnitClasses extends SimpleJsonResourceReloadListener {
         return generation;
     }
 
-    /** The trainable class whose training item this stack is, if any (first match in load order). */
+    /** The hand a class kit puts this item in (a shield goes to the off hand), or null if no class uses it. */
     @Nullable
-    public static UnitClass trainedBy(ItemStack stack) {
+    public static EquipmentSlot kitSlotFor(ItemStack stack) {
         for (UnitClass unitClass : byId.values()) {
-            if (unitClass.training().isPresent() && stack.is(unitClass.training().get().item())) {
-                return unitClass;
+            if (unitClass.training().isEmpty()) {
+                continue;
+            }
+            for (Map.Entry<EquipmentSlot, ItemMatcher> entry : unitClass.training().get().items().entrySet()) {
+                if (entry.getValue().test(stack)) {
+                    return entry.getKey();
+                }
             }
         }
         return null;
+    }
+
+    /**
+     * The class whose whole kit the unit holds. With several, the one with the biggest kit wins, so a
+     * sword and a shield make a Shieldbearer rather than a Militia.
+     */
+    @Nullable
+    public static UnitClass bestKitMatch(UnitEntity unit) {
+        UnitClass best = null;
+        for (UnitClass unitClass : byId.values()) {
+            if (unitClass.training().isPresent() && unitClass.training().get().isMetBy(unit)
+                    && (best == null || unitClass.training().get().items().size() > best.training().get().items().size())) {
+                best = unitClass;
+            }
+        }
+        return best;
+    }
+
+    /** Classes whose kit includes this item, for hints like "add a shield to make a Shieldbearer". */
+    public static List<UnitClass> kitsUsing(ItemStack stack) {
+        return byId.values().stream().filter(c -> c.training().isPresent()
+                && c.training().get().items().values().stream().anyMatch(m -> m.test(stack))).toList();
     }
 }

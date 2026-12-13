@@ -2,6 +2,7 @@ package dev.jvthecoder.tdcore.compat.create;
 
 import com.simibubi.create.content.kinetics.base.KineticBlock;
 import com.simibubi.create.foundation.block.IBE;
+import dev.jvthecoder.tdcore.stat.StatType;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -35,6 +36,10 @@ public class TurretBlock extends KineticBlock implements IBE<TurretBlockEntity> 
     @Override
     public boolean hasShaftTowards(LevelReader level, BlockPos pos, BlockState state, Direction face) {
         return face == Direction.DOWN;
+    }
+
+    private static String fmt(double value) {
+        return value == Math.rint(value) ? String.valueOf((long) value) : String.format(java.util.Locale.ROOT, "%.1f", value);
     }
 
     @Override
@@ -71,7 +76,13 @@ public class TurretBlock extends KineticBlock implements IBE<TurretBlockEntity> 
                 player.displayClientMessage(Component.translatable("message.tdcore.turret_status",
                         (int) Math.abs(turret.getSpeed()), turret.countAmmo(),
                         Component.translatable(turret.findEngineer() != null ? "message.tdcore.turret_manned" : "message.tdcore.turret_unmanned"))
-                        .withStyle(ChatFormatting.GOLD), true);
+                        .withStyle(ChatFormatting.GOLD), false);
+                var stats = turret.getStats();
+                double perSecond = 20.0 / turret.intervalTicks(turret.findEngineer());
+                player.displayClientMessage(Component.translatable("message.tdcore.turret_stats",
+                        fmt(stats.get(StatType.DAMAGE)), fmt(stats.get(StatType.RANGE)),
+                        fmt(stats.get(StatType.PROJECTILE_SPEED) * 20), turret.getSpeed() == 0 ? "0" : fmt(perSecond))
+                        .withStyle(ChatFormatting.GRAY), false);
             }
             return InteractionResult.sidedSuccess(level.isClientSide());
         });

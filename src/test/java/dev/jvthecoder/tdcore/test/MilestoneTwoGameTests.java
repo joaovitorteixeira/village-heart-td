@@ -84,7 +84,8 @@ public final class MilestoneTwoGameTests {
                 if (spawnedByRound.computeIfAbsent(round, r -> new HashSet<>()).add(mob.getUUID())) {
                     if (WaveMobs.isSplitChild(mob)) {
                         splitChildRounds.add(round);
-                    } else if (mob.position().distanceToSqr(portalTop.x, mob.getY(), portalTop.z) > 1.0) {
+                    } else if (mob.position().distanceToSqr(portalTop.x, mob.getY(), portalTop.z) > 4.0) {
+                        // Seen first after its spawn tick: a Swift spider may already have moved over a block.
                         helper.fail("Round " + round + " mob spawned away from the Portal at " + mob.position());
                     }
                 }

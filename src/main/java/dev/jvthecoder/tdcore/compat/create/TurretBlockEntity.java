@@ -1,20 +1,21 @@
 package dev.jvthecoder.tdcore.compat.create;
 
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
+import dev.jvthecoder.tdcore.stat.StatModifier;
+import dev.jvthecoder.tdcore.stat.StatSheet;
 import dev.jvthecoder.tdcore.stat.StatType;
 import dev.jvthecoder.tdcore.unit.UnitEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.TagKey;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.monster.Monster;
-import net.minecraft.world.entity.projectile.AbstractArrow;
-import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -29,23 +30,36 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Comparator;
+import java.util.Map;
 
 /**
- * Fires one nugget per shot at the nearest monster within {@link #RANGE}, while it spins and an Engineer
- * with charge is posted within {@link #CREW_DISTANCE}. Time between shots shrinks with speed and with
- * the Engineer's work_speed. Each shot costs the Engineer {@link #CHARGE_PER_SHOT} rotational charge.
+ * Fires its ammo as {@link TurretShot}s at the nearest monster in range, while it spins and an Engineer
+ * with charge is posted within {@link #CREW_DISTANCE}. Each shot costs the Engineer
+ * {@link #CHARGE_PER_SHOT} rotational charge and one item of ammo.
+ *
+ * <p>Everything about how it shoots is a stat on its own {@link StatSheet}: damage, range,
+ * projectile_speed, fire_rate, spread and aim_prediction. {@link #BASE_STATS} are the defaults; turret
+ * upgrades (later) are {@link StatModifier}s added with {@link #getStats()}, and they are saved with the
+ * block.
  */
 public class TurretBlockEntity extends KineticBlockEntity {
-    public static final double RANGE = 16.0;
     public static final double CREW_DISTANCE = 3.0;
     public static final double CHARGE_PER_SHOT = 1.0;
-    /** At this many RPM the turret fires once a second; double the speed, double the rate. */
-    private static final float RPM_FOR_ONE_SHOT_PER_SECOND = 32.0F;
+    /** At this many RPM the turret fires fire_rate shots per second; double the speed, double the rate. */
+    public static final float REFERENCE_RPM = 32.0F;
+    public static final Map<StatType, Double> BASE_STATS = Map.of(
+            StatType.DAMAGE, 4.0,
+            StatType.RANGE, 16.0,
+            StatType.PROJECTILE_SPEED, 1.0,
+            StatType.FIRE_RATE, 1.0,
+            StatType.SPREAD, 1.0,
+            StatType.AIM_PREDICTION, 0.5);
     private static final int MIN_INTERVAL = 4;
+    private static final int STATION_REFRESH = 10;
     private static final int MAX_INTERVAL = 100;
-    private static final float VELOCITY = 2.0F;
     private static final TagKey<Item> NUGGETS = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c", "nuggets"));
 
+    private final StatSheet stats = new StatSheet();
     private final ItemStackHandler ammo = new ItemStackHandler(9) {
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
@@ -61,6 +75,12 @@ public class TurretBlockEntity extends KineticBlockEntity {
 
     public TurretBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
+        stats.setAllBase(BASE_STATS);
+    }
+
+    /** The Turret's stats. Add a StatModifier here to upgrade it; it is saved with the block. */
+    public StatSheet getStats() {
+        return stats;
     }
 
     public static boolean isAmmo(ItemStack stack) {
@@ -82,7 +102,16 @@ public class TurretBlockEntity extends KineticBlockEntity {
     @Override
     public void tick() {
         super.tick();
-        if (!(level instanceof ServerLevel serverLevel) || getSpeed() == 0 || isOverStressed()) {
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        if (level.getGameTime() % STATION_REFRESH == 0) {
+            UnitEntity crew = findEngineer();
+            if (crew != null) {
+                crew.holdStation(STATION_REFRESH * 2); // the Engineer stays here instead of chasing monsters
+            }
+        }
+        if (getSpeed() == 0 || isOverStressed()) {
             return;
         }
         if (cooldown > 0) {
@@ -94,14 +123,23 @@ public class TurretBlockEntity extends KineticBlockEntity {
             return;
         }
         Monster target = findTarget(serverLevel);
-        if (target == null || !takeOneAmmo()) {
+        if (target == null) {
+            return;
+        }
+        ItemStack shot = takeOneAmmo();
+        if (shot.isEmpty()) {
             return;
         }
         engineer.trySpendResource(CHARGE_PER_SHOT);
-        fire(serverLevel, engineer, target);
-        double workSpeed = 1.0 + engineer.getStats().get(StatType.WORK_SPEED);
-        float shotsPerSecond = (float) (Math.abs(getSpeed()) / RPM_FOR_ONE_SHOT_PER_SECOND * workSpeed);
-        cooldown = Math.max(MIN_INTERVAL, Math.min(MAX_INTERVAL, Math.round(20.0F / Math.max(0.01F, shotsPerSecond))));
+        fire(serverLevel, engineer, target, shot);
+        cooldown = intervalTicks(engineer);
+    }
+
+    /** Ticks between shots: fire_rate at {@link #REFERENCE_RPM}, scaled by speed and the Engineer's work_speed. */
+    public int intervalTicks(@Nullable UnitEntity engineer) {
+        double workSpeed = engineer == null ? 1.0 : 1.0 + engineer.getStats().get(StatType.WORK_SPEED);
+        double shotsPerSecond = stats.get(StatType.FIRE_RATE) * Math.abs(getSpeed()) / REFERENCE_RPM * workSpeed;
+        return (int) Math.max(MIN_INTERVAL, Math.min(MAX_INTERVAL, Math.round(20.0 / Math.max(0.01, shotsPerSecond))));
     }
 
     /** An Engineer (a unit whose class resource is rotational charge) posted within {@link #CREW_DISTANCE}. */
@@ -120,8 +158,9 @@ public class TurretBlockEntity extends KineticBlockEntity {
     @Nullable
     private Monster findTarget(ServerLevel level) {
         Vec3 muzzle = muzzle();
-        return level.getEntitiesOfClass(Monster.class, new AABB(worldPosition).inflate(RANGE), m -> m.isAlive()
-                        && m.position().distanceTo(muzzle) <= RANGE && canSee(level, muzzle, m.getEyePosition()))
+        double range = stats.get(StatType.RANGE);
+        return level.getEntitiesOfClass(Monster.class, new AABB(worldPosition).inflate(range), m -> m.isAlive()
+                        && m.position().distanceTo(muzzle) <= range && canSee(level, muzzle, m.getBoundingBox().getCenter()))
                 .stream().min(Comparator.comparingDouble(m -> m.distanceToSqr(muzzle))).orElse(null);
     }
 
@@ -130,27 +169,41 @@ public class TurretBlockEntity extends KineticBlockEntity {
                 .getType() == HitResult.Type.MISS;
     }
 
-    private boolean takeOneAmmo() {
+    private ItemStack takeOneAmmo() {
         for (int i = 0; i < ammo.getSlots(); i++) {
-            if (!ammo.extractItem(i, 1, false).isEmpty()) {
-                return true;
+            ItemStack taken = ammo.extractItem(i, 1, false);
+            if (!taken.isEmpty()) {
+                return taken;
             }
         }
-        return false;
+        return ItemStack.EMPTY;
     }
 
     private Vec3 muzzle() {
         return Vec3.atCenterOf(worldPosition).add(0, 0.8, 0);
     }
 
-    private void fire(ServerLevel level, UnitEntity engineer, Monster target) {
+    /**
+     * Launches a {@link TurretShot} at the target's body. With aim_prediction above 0 it aims ahead of a
+     * moving target by that fraction of its travel during the shot's flight.
+     */
+    private void fire(ServerLevel level, UnitEntity engineer, Monster target, ItemStack item) {
         Vec3 muzzle = muzzle();
-        Arrow shot = new Arrow(level, muzzle.x, muzzle.y, muzzle.z, new ItemStack(Items.ARROW), null);
-        shot.setOwner(engineer); // so unit projectiles never hit units or players
-        shot.pickup = AbstractArrow.Pickup.DISALLOWED;
-        shot.setBaseDamage((3.0 + engineer.getStats().get(StatType.DAMAGE)) / VELOCITY);
-        Vec3 aim = target.getEyePosition().subtract(muzzle);
-        shot.shoot(aim.x, aim.y + aim.horizontalDistance() * 0.05, aim.z, VELOCITY, 0.5F);
+        double speed = Math.max(0.1, stats.get(StatType.PROJECTILE_SPEED));
+        Vec3 aimAt = target.getBoundingBox().getCenter();
+        double flightTicks = aimAt.distanceTo(muzzle) / speed;
+        aimAt = aimAt.add(target.getDeltaMovement().multiply(1, 0, 1).scale(flightTicks * Mth.clamp(stats.get(StatType.AIM_PREDICTION), 0, 1)));
+        Vec3 aim = aimAt.subtract(muzzle);
+
+        TurretShot shot = CreateCompat.TURRET_SHOT.get().create(level);
+        if (shot == null) {
+            return;
+        }
+        shot.setItem(item);
+        shot.setPos(muzzle);
+        shot.setOwner(engineer); // kills give the Engineer XP; units and players are never hit
+        shot.configure((float) stats.get(StatType.DAMAGE), (int) Math.ceil(stats.get(StatType.RANGE) * 1.5 / speed) + 10);
+        shot.shoot(aim.x, aim.y, aim.z, (float) speed, (float) Math.max(0, stats.get(StatType.SPREAD)));
         level.addFreshEntity(shot);
         level.playSound(null, worldPosition, SoundEvents.CROSSBOW_SHOOT, SoundSource.BLOCKS, 0.8F, 1.4F);
     }
@@ -160,6 +213,7 @@ public class TurretBlockEntity extends KineticBlockEntity {
         super.write(tag, registries, clientPacket);
         if (!clientPacket) {
             tag.put("Ammo", ammo.serializeNBT(registries));
+            tag.put("Stats", stats.save());
             tag.putInt("Cooldown", cooldown);
         }
     }
@@ -169,6 +223,10 @@ public class TurretBlockEntity extends KineticBlockEntity {
         super.read(tag, registries, clientPacket);
         if (!clientPacket) {
             ammo.deserializeNBT(registries, tag.getCompound("Ammo"));
+            if (tag.contains("Stats")) {
+                stats.load(tag.getCompound("Stats"));
+                stats.setAllBase(BASE_STATS); // base values come from code; saves keep only the upgrades
+            }
             cooldown = tag.getInt("Cooldown");
         }
     }

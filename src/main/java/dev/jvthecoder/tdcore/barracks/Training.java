@@ -1,6 +1,7 @@
 package dev.jvthecoder.tdcore.barracks;
 
 import dev.jvthecoder.tdcore.api.TrainingRequirement;
+import dev.jvthecoder.tdcore.unit.ItemMatcher;
 import dev.jvthecoder.tdcore.unit.UnitClass;
 import dev.jvthecoder.tdcore.unit.UnitClasses;
 import dev.jvthecoder.tdcore.unit.UnitEntity;
@@ -11,9 +12,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 /**
  * A Recruit training into a class at a Barracks. Started by using the class's training item on the
@@ -78,44 +83,116 @@ public final class Training {
      * item, the unit is a Recruit, a Barracks Board is near with a free bed, and the class's extra
      * requirements are met. Tells the player the outcome either way.
      */
-    public static boolean tryStart(ServerLevel level, Player player, UnitEntity recruit, ItemStack stack) {
-        UnitClass unitClass = UnitClasses.trainedBy(stack);
-        if (unitClass == null || unitClass.training().isEmpty()) {
+    /**
+     * The player hands {@code stack} to a unit. The item goes into the unit's hand straight away and stays
+     * there, enchantments and all; the unit fights with it once trained.
+     * <ul>
+     *   <li>Recruit (or a unit still training): the item joins its kit. When the unit holds a whole class
+     *       kit, it starts training as that class (or switches, if a bigger kit now matches: a shield
+     *       added to a sword turns Militia training into Shieldbearer training). A partial kit is kept and
+     *       the player is told what's missing.</li>
+     *   <li>Trained unit: it only swaps an item of its own kit, for example a better sword for a Militia.</li>
+     * </ul>
+     * An item it replaces goes back to the player.
+     *
+     * @return true if the unit took the item
+     */
+    public static boolean giveItem(ServerLevel level, Player player, UnitEntity unit, ItemStack stack) {
+        EquipmentSlot slot = UnitClasses.kitSlotFor(stack);
+        if (slot == null) {
             return false;
         }
-        UnitClass.Training spec = unitClass.training().get();
-        if (!recruit.isRecruit()) {
-            return fail(player, Component.translatable("message.tdcore.training_not_recruit"));
+        if (!unit.isRecruit() && !unit.isTraining()) {
+            UnitClass.Training kit = unit.getUnitClass().training().orElse(null);
+            ItemMatcher own = kit == null ? null : kit.items().get(slot);
+            if (own == null || !own.test(stack)) {
+                return fail(player, Component.translatable("message.tdcore.training_not_recruit"));
+            }
+            hand(player, unit, slot, stack);
+            player.displayClientMessage(Component.translatable("message.tdcore.unit_takes_item",
+                    Component.translatable(unit.getUnitClass().translationKey()), stack.getHoverName()).withStyle(ChatFormatting.GREEN), false);
+            return true;
         }
-        if (recruit.isTraining()) {
-            return fail(player, Component.translatable("message.tdcore.training_busy"));
-        }
-        BlockPos barracks = BarracksBlock.findNear(level, recruit.blockPosition());
-        if (barracks == null) {
-            return fail(player, Component.translatable("message.tdcore.training_no_barracks", BarracksBlock.SEARCH_RADIUS));
-        }
-        BarracksBlock.Housing housing = BarracksBlock.housing(level, barracks);
-        if (housing.residents() >= housing.beds()) {
-            return fail(player, Component.translatable("message.tdcore.training_no_bed", housing.residents(), housing.beds()));
-        }
-        for (TrainingRequirement requirement : spec.requirements()) {
-            Component problem = requirement.check(level, barracks, recruit);
+
+        ItemStack previous = unit.getItemBySlot(slot).copy();
+        unit.setItemSlot(slot, stack.copyWithCount(1));
+        UnitClass target = UnitClasses.bestKitMatch(unit);
+        Training current = unit.getTraining();
+        boolean switching = target != null && (current == null || !current.unitClass().equals(target.id()));
+        BlockPos barracks = current != null ? current.barracks() : null;
+        if (switching) {
+            if (barracks == null) {
+                barracks = BarracksBlock.findNear(level, unit.blockPosition());
+            }
+            Component problem = checkCanTrain(level, unit, target, barracks, current == null);
             if (problem != null) {
+                unit.setItemSlot(slot, previous);
                 return fail(player, problem);
             }
         }
-        if (!player.getAbilities().instabuild) {
-            stack.shrink(1);
+        unit.setItemSlot(slot, previous);
+        hand(player, unit, slot, stack);
+
+        if (target == null) {
+            List<UnitClass> kits = UnitClasses.kitsUsing(unit.getItemBySlot(slot));
+            MutableComponent names = Component.empty();
+            for (int i = 0; i < kits.size(); i++) {
+                names.append(i > 0 ? ", " : "").append(Component.translatable(kits.get(i).translationKey()));
+            }
+            player.displayClientMessage(Component.translatable("message.tdcore.training_kit_incomplete", names)
+                    .withStyle(ChatFormatting.YELLOW), false);
+            return true;
         }
-        recruit.startTraining(new Training(unitClass.id(), barracks, spec.ticks(), spec.ticks()));
-        MutableComponent msg = Component.translatable("message.tdcore.training_started",
-                Component.translatable(unitClass.translationKey()), spec.ticks() / 20).withStyle(ChatFormatting.GREEN);
+        if (!switching) {
+            player.displayClientMessage(Component.translatable("message.tdcore.unit_takes_item",
+                    Component.translatable(target.translationKey()), stack.getHoverName()).withStyle(ChatFormatting.GREEN), false);
+            return true;
+        }
+        UnitClass.Training spec = target.training().orElseThrow();
+        unit.startTraining(new Training(target.id(), barracks, spec.ticks(), spec.ticks()));
+        MutableComponent msg = Component.translatable(current == null ? "message.tdcore.training_started" : "message.tdcore.training_switched",
+                Component.translatable(target.translationKey()), spec.ticks() / 20).withStyle(ChatFormatting.GREEN);
         if (spec.coins() > 0) {
             // TODO milestone 4: charge the coins.
             msg.append(" ").append(Component.translatable("message.tdcore.training_coins_later", spec.coins()).withStyle(ChatFormatting.GRAY));
         }
         player.displayClientMessage(msg, false);
         return true;
+    }
+
+    /** Why the unit can't start training as {@code target} at {@code barracks}, or null if it can. */
+    @Nullable
+    private static Component checkCanTrain(ServerLevel level, UnitEntity unit, UnitClass target, @Nullable BlockPos barracks, boolean needsBed) {
+        if (barracks == null) {
+            return Component.translatable("message.tdcore.training_no_barracks", BarracksBlock.SEARCH_RADIUS);
+        }
+        if (needsBed) {
+            BarracksBlock.Housing housing = BarracksBlock.housing(level, barracks);
+            if (housing.residents() >= housing.beds()) {
+                return Component.translatable("message.tdcore.training_no_bed", housing.residents(), housing.beds());
+            }
+        }
+        for (TrainingRequirement requirement : target.training().orElseThrow().requirements()) {
+            Component problem = requirement.check(level, barracks, unit);
+            if (problem != null) {
+                return problem;
+            }
+        }
+        return null;
+    }
+
+    /** Moves one item from the player into the unit's slot; the unit keeps it (and drops it when it dies). */
+    private static void hand(Player player, UnitEntity unit, EquipmentSlot slot, ItemStack stack) {
+        ItemStack previous = unit.getItemBySlot(slot);
+        unit.setItemSlot(slot, stack.copyWithCount(1));
+        unit.setDropChance(slot, 2.0F); // > 1: always dropped, never damaged
+        if (!player.getAbilities().instabuild) {
+            stack.shrink(1);
+            if (!previous.isEmpty() && !player.getInventory().add(previous)) {
+                unit.spawnAtLocation(previous);
+            }
+        }
+        unit.playSound(SoundEvents.ARMOR_EQUIP_GENERIC.value(), 1.0F, 1.0F);
     }
 
     private static boolean fail(Player player, Component reason) {

@@ -38,21 +38,27 @@ This covers **Milestone 1: Foundation**, **Milestone 2: Waves** and **Milestone 
 
 **Milestone 3**
 
-- **Classes are data**: `data/<ns>/td_classes/*.json` (see below). Shipped: Recruit, Militia, Archer, Cleric,
+- **Classes are data**: `data/<ns>/td_classes/*.json` (see below). Shipped: Recruit, Militia, Shieldbearer, Archer, Cleric,
   plus Apprentice Mage (needs Ars Nouveau) and Engineer (needs Create). A class whose `requires_mod` is missing is skipped.
 - **Compat API** (`api/TdApi`): registries for stat types, unit resources, attacks and training requirements. A
   compat module registers into them; it loads only if its mod is installed.
 - **One resource per class**: mana (Mage), arrows and healing potions (Archer and Cleric, refilled from chests
   within 3 blocks of the post), rotational charge (Engineer). Shown on right-click.
-- **Barracks Board**: every bed within 8 blocks houses one unit. A new unit is a **Recruit**; use a class's training
-  item on it near a board with a free bed (bow for Archer, brewing stand for Cleric, iron sword for Militia, novice spell
-  book for Mage, wrench for Engineer) and it trains there, then guards where it stood.
+- **Barracks Board**: every bed within 8 blocks houses one unit. A new unit is a **Recruit**; hand it a class
+  kit near a board with a free bed (sword: Militia; sword + shield: Shieldbearer; bow: Archer; brewing stand: Cleric;
+  spell book: Mage; wrench: Engineer). The items go into its hands and stay there, enchantments and all.
 - **Commander's Baton**: use it on a unit to select it, then on a block to move that unit's post.
 - **Ars Nouveau**: the Mage casts a real Ars spell (projectile, harm, amplify) with itself as the caster; Ars takes the
   cost from the unit's own mana, so a mage with no mana can't cast.
 - **Create**: the **Turret**, a kinetic block driven by a shaft from below (4 stress units per RPM). An Engineer posted
   within 3 blocks mans it; it fires nuggets from its inventory (load by hand or hopper) at monsters within 16 blocks.
   Fire rate grows with RPM and the Engineer's `work_speed`; each shot spends 1 charge, refilled by the spinning Turret.
+  Shots are `TurretShot` entities (the ammo item, no gravity) that travel at `projectile_speed` and can miss. The
+  Turret's stats (`damage`, `range`, `projectile_speed`, `fire_rate`, `spread`, `aim_prediction`) live on its own
+  `StatSheet`, ready for upgrades.
+- **Looks**: units wear their class's villager profession (`"profession"` in the class JSON) with a level badge, hold
+  their main-hand item in crossed arms and their off-hand item (shield) at their side.
+- **Shieldbearer**: sword and shield. `block_chance` blocks frontal hits; `taunt_radius` pulls monsters onto it.
 
 ## Run it
 
@@ -74,8 +80,8 @@ and fails with `release version 21 not supported` on a JRE.
 2. Walk at least 24 blocks away and place a **Spawn Portal**.
 3. Hold the **Path Marker**, use it on the Portal, then on the ground along the route you want. Keep waypoints
    under 32 blocks apart. Sneak + use in the air removes the last one.
-4. Place a **Barracks Board** with a few beds around it, spawn **Recruits** with the unit egg, and use training items on
-   them (iron sword for Militia, bow for Archer...). Once trained, move them to the lane with the **Commander's Baton**.
+4. Place a **Barracks Board** with a few beds around it, spawn **Recruits** with the egg, and right-click them with
+   kit items (a sword for Militia, a bow for Archer...). Once trained, move them to the lane with the **Commander's Baton**.
    Then `/gamemode survival`.
 5. Sneak + use the Heart (or `/td start`) to begin. `/td prep 30` shortens a later Preparation.
 
@@ -102,7 +108,7 @@ Look-up order for round r: its own file, then the template for its tier, then a 
 ```json
 {
   "requires_mod": "ars_nouveau",
-  "training": { "item": "ars_nouveau:novice_spell_book", "coins": 120, "ticks": 2400 },
+  "training": { "items": { "mainhand": ["ars_nouveau:novice_spell_book", "ars_nouveau:apprentice_spell_book", "ars_nouveau:archmage_spell_book", "ars_nouveau:creative_spell_book"] }, "coins": 120, "ticks": 2400 },
   "resource": { "type": "tdcore:mana", "max": 100, "regen": 2.0 },
   "attack": { "type": "tdcore:ars_spell", "spell": ["projectile", "harm", "amplify"], "cooldown_ticks": 30 },
   "base_stats": {
@@ -111,9 +117,14 @@ Look-up order for round r: its own file, then the template for its tier, then a 
   },
   "per_level": { "max_health": 1, "max_mana": 8, "spell_power": 0.03 },
   "equipment": { "mainhand": "ars_nouveau:novice_spell_book" },
-  "promotes_to": [ { "class": "tdcore:arcanist", "level": 10 } ]
+  "promotes_to": [ { "class": "tdcore:arcanist", "level": 10 } ],
+  "profession": "minecraft:librarian"
 }
 ```
+
+`training.items` is the kit by slot (`mainhand`, `offhand`); each entry is an item id, a `#tag`, or a list. The
+handed-over items stay in the unit's hands (the class `equipment` only fills empty slots). The class whose whole kit
+the unit holds trains; with several, the biggest kit wins. `"item"` is short for a main-hand kit.
 
 Attacks: `tdcore:melee`, `tdcore:arrow`, `tdcore:healing_potion`, `tdcore:ars_spell`. Resources: `tdcore:mana`,
 `tdcore:arrows`, `tdcore:healing_potions`, `tdcore:rotational_charge`. A bare stat name is a `tdcore` stat; regen
@@ -162,6 +173,11 @@ The game tests live in `src/test` and never ship in the jar. Each runs alone in 
 | `engineermansacreateturret` | A creative motor spins a Turret, a posted Engineer mans it, it fires a nugget into a zombie |
 | `unmannedturretdoesnotfire` | No Engineer, no shots |
 | `batonmovesaunitspost` | Baton: select a unit, click a block, the post moves |
+| `unitsweartheirclass` | Classes wear their profession outfit and hold their items; the badge follows the level |
+| `shieldbearerblocksfromthefront` | With a shield, front hits get blocked, back hits never; no shield, no blocks |
+| `shieldbearertauntsmonsters` | A zombie attacking a Militia turns on a nearby Shieldbearer |
+| `turretshottravelsandcanmiss` | A Turret shot takes time to arrive and misses a target that moved out of its path |
+| `turretupgradesarestatmodifiers` | A fire-rate modifier shortens the interval and survives a save |
 | `classesloadfromjson` | Shipped classes load, a class for a missing mod is skipped, JSON stats apply, class and ammo survive a save |
 
 ## Layout
@@ -193,8 +209,8 @@ dev.jvthecoder.tdcore
 - The HUD and lane particles are compiled and their packet is tested, but they have only been seen in-game if you ran the client.
 - Training costs no coins yet (milestone 4): it consumes the item and only announces the coin price.
 - Promotions (Marksman, Arcanist) are named in the JSON but not implemented.
-- The Turret is a plain cube with Create casing textures and no turning model, and shoots arrows that look like arrows.
+- The Turret is a plain cube with Create casing textures and no turning model. Turret upgrades are planned:
+  its stats are already a `StatSheet`, so an upgrade will be a `StatModifier` (saved with the block).
 - Units are placed with the spawn egg as Recruits (or as their class in tests); there's no Recruit recruitment
   economy yet.
-- Units look like weaponsmith villagers and don't show their held sword.
 - Core and Portal use vanilla textures (crying obsidian, respawn anchor) as placeholders.

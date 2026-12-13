@@ -11,6 +11,25 @@ import dev.jvthecoder.tdcore.unit.goal.UnitMeleeAttackGoal;
 import dev.jvthecoder.tdcore.unit.goal.UnitRangedAttackGoal;
 import dev.jvthecoder.tdcore.unit.goal.UnitSupportGoal;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.DifficultyInstance;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.SpawnGroupData;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.npc.VillagerData;
+import net.minecraft.world.entity.npc.VillagerDataHolder;
+import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.world.entity.npc.VillagerType;
+import net.minecraft.world.level.ServerLevelAccessor;
+import net.neoforged.neoforge.common.ItemAbilities;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.nbt.CompoundTag;
@@ -52,11 +71,16 @@ import java.util.Map;
  * truth; its final values are pushed into vanilla attributes so vanilla combat, movement and armor just
  * work. A new unit is a Recruit; a Barracks trains it into a class.
  */
-public class UnitEntity extends PathfinderMob {
+public class UnitEntity extends PathfinderMob implements VillagerDataHolder {
     public static final int MAX_LEVEL = 10;
     private static final int XP_PER_KILL = 10;
     /** How far past its guard range a unit keeps chasing before it gives up. */
     private static final double LEASH_MARGIN = 4.0;
+
+    /** Outfit (class profession), biome look and level badge, synced so the client can draw them. */
+    private static final EntityDataAccessor<VillagerData> DATA_LOOK =
+            SynchedEntityData.defineId(UnitEntity.class, EntityDataSerializers.VILLAGER_DATA);
+    private static final int TAUNT_INTERVAL = 40;
 
     private final StatSheet stats = new StatSheet();
     private ResourceLocation classId = UnitClasses.RECRUIT_ID;
@@ -75,11 +99,47 @@ public class UnitEntity extends PathfinderMob {
     private int attackCooldown = 0;
     private int appliedStatsVersion = -1;
     private int secondTicker = 0;
+    /** Game time until which this unit mans a machine and must not leave its post. Not saved: machines renew it. */
+    private long stationedUntil = 0;
 
     public UnitEntity(EntityType<? extends UnitEntity> type, Level level) {
         super(type, level);
         setPersistenceRequired();
         applyClass(UnitClasses.getOrRecruit(UnitClasses.RECRUIT_ID), true);
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_LOOK, new VillagerData(VillagerType.PLAINS, VillagerProfession.NONE, 1));
+    }
+
+    @Override
+    public VillagerData getVillagerData() {
+        return entityData.get(DATA_LOOK);
+    }
+
+    @Override
+    public void setVillagerData(VillagerData data) {
+        entityData.set(DATA_LOOK, data);
+    }
+
+    /** Dresses the unit as its class, with a badge for its level (stone at 1-2 up to diamond at 9-10). */
+    private void updateLook() {
+        VillagerProfession profession = BuiltInRegistries.VILLAGER_PROFESSION.getOptional(unitClass.profession())
+                .orElse(VillagerProfession.NONE);
+        int badge = Mth.clamp((unitLevel + 1) / 2, 1, 5);
+        setVillagerData(getVillagerData().setProfession(profession).setLevel(badge));
+    }
+
+    /** Units wear the villager clothes of the biome they were first placed in. */
+    @Override
+    @SuppressWarnings("deprecation") // NeoForge marks it for callers; overriding it is still how mobs set up spawns
+    @Nullable
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType spawnType,
+                                        @Nullable SpawnGroupData groupData) {
+        setVillagerData(getVillagerData().setType(VillagerType.byBiome(level.getBiome(blockPosition()))));
+        return super.finalizeSpawn(level, difficulty, spawnType, groupData);
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -108,7 +168,7 @@ public class UnitEntity extends PathfinderMob {
         targetSelector.addGoal(1, new HurtByTargetGoal(this, UnitEntity.class, Player.class).setAlertOthers());
         // Attack monsters inside the guard area around the post. Support classes never pick targets.
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Monster.class, 10, true, false,
-                target -> getAttack().role() != UnitAttack.Role.SUPPORT && isInGuardArea(target)));
+                target -> getAttack().role() != UnitAttack.Role.SUPPORT && !isHoldingStation() && isInGuardArea(target)));
     }
 
     // ---- Class, level and stats -------------------------------------------------------------
@@ -116,8 +176,8 @@ public class UnitEntity extends PathfinderMob {
     /**
      * Sets the class and rebuilds base stats for the current level.
      *
-     * @param freshSpawn true when the unit is new or just trained: gives the class equipment, full
-     *                   health and a full resource pool.
+     * @param freshSpawn true when the unit is new or just trained: fills empty equipment slots with the
+     *                   class equipment, gives full health and a full resource pool.
      */
     public void applyClass(UnitClass newClass, boolean freshSpawn) {
         this.unitClass = newClass;
@@ -127,9 +187,12 @@ public class UnitEntity extends PathfinderMob {
         if (freshSpawn && !level().isClientSide()) {
             for (EquipmentSlot slot : EquipmentSlot.values()) {
                 if (slot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR || slot.getType() == EquipmentSlot.Type.HAND) {
+                    // Items the player handed over (training kit) stay; the class only fills empty slots.
                     var item = newClass.equipment().get(slot);
-                    setItemSlot(slot, item != null ? new ItemStack(item) : ItemStack.EMPTY);
-                    setDropChance(slot, 0.0F);
+                    if (getItemBySlot(slot).isEmpty() && item != null) {
+                        setItemSlot(slot, new ItemStack(item));
+                        setDropChance(slot, 0.0F);
+                    }
                 }
             }
         }
@@ -161,6 +224,7 @@ public class UnitEntity extends PathfinderMob {
     private void refreshBaseStats() {
         Map<StatType, Double> base = unitClass.statsAtLevel(unitLevel);
         stats.setAllBase(base);
+        updateLook();
     }
 
     private void applyStatsToAttributes(boolean fillHealth) {
@@ -357,6 +421,80 @@ public class UnitEntity extends PathfinderMob {
             }
             refillResource();
         }
+        if (tickCount % TAUNT_INTERVAL == 0) {
+            taunt();
+        }
+    }
+
+    // ---- Manning machines ---------------------------------------------------------------------
+
+    /**
+     * Called by a machine this unit operates (a Turret calls it for its Engineer twice a second). While
+     * it lasts, the unit doesn't chase monsters or pick targets: it stays at its post next to the machine.
+     */
+    public void holdStation(int ticks) {
+        stationedUntil = Math.max(stationedUntil, level().getGameTime() + ticks);
+        if (getTarget() != null) {
+            setTarget(null);
+        }
+    }
+
+    public boolean isHoldingStation() {
+        return level().getGameTime() < stationedUntil;
+    }
+
+    // ---- Shield and taunt -------------------------------------------------------------------
+
+    /** A unit with a shield in its off hand may block hits from the front (see {@link StatType#BLOCK_CHANCE}). */
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (!level().isClientSide() && tryShieldBlock(source)) {
+            return false;
+        }
+        return super.hurt(source, amount);
+    }
+
+    private boolean tryShieldBlock(DamageSource source) {
+        double chance = Math.min(StatType.MAX_BLOCK_CHANCE, stats.get(StatType.BLOCK_CHANCE));
+        if (chance <= 0 || isTraining() || !getOffhandItem().canPerformAction(ItemAbilities.SHIELD_BLOCK)
+                || source.is(DamageTypeTags.BYPASSES_SHIELD)) {
+            return false;
+        }
+        Vec3 from = source.getSourcePosition();
+        if (from == null) {
+            return false;
+        }
+        Vec3 toSource = from.subtract(position()).multiply(1, 0, 1);
+        Vec3 facing = Vec3.directionFromRotation(0, getYHeadRot());
+        if (toSource.lengthSqr() < 1e-6 || toSource.normalize().dot(facing) <= 0 || random.nextDouble() >= chance) {
+            return false; // from behind, or the roll failed
+        }
+        playSound(SoundEvents.SHIELD_BLOCK, 1.0F, 0.8F + random.nextFloat() * 0.4F);
+        if (source.getDirectEntity() instanceof LivingEntity attacker) {
+            attacker.knockback(0.4, getX() - attacker.getX(), getZ() - attacker.getZ());
+        }
+        return true;
+    }
+
+    /**
+     * Every 2 seconds a unit with {@link StatType#TAUNT_RADIUS} pulls nearby monsters onto itself: those
+     * with no target, or attacking another unit or a player.
+     */
+    private void taunt() {
+        double radius = stats.get(StatType.TAUNT_RADIUS);
+        if (radius <= 0 || isTraining() || !isAlive()) {
+            return;
+        }
+        List<Mob> pulled = level().getEntitiesOfClass(Mob.class, getBoundingBox().inflate(radius), mob -> mob instanceof Enemy
+                && mob.isAlive() && mob.distanceToSqr(this) <= radius * radius && mob.getTarget() != this
+                && (mob.getTarget() == null || mob.getTarget() instanceof UnitEntity || mob.getTarget() instanceof Player));
+        for (Mob mob : pulled) {
+            mob.setTarget(this);
+        }
+        if (!pulled.isEmpty() && level() instanceof ServerLevel serverLevel) {
+            serverLevel.sendParticles(ParticleTypes.ANGRY_VILLAGER, getX(), getEyeY() + 0.5, getZ(), 2, 0.3, 0.1, 0.3, 0.0);
+            playSound(SoundEvents.VINDICATOR_CELEBRATE, 0.6F, 1.3F);
+        }
     }
 
     @Override
@@ -393,11 +531,11 @@ public class UnitEntity extends PathfinderMob {
         }
         ItemStack held = player.getItemInHand(hand);
         if (!held.isEmpty()) {
-            if (UnitClasses.trainedBy(held) == null) {
+            if (UnitClasses.kitSlotFor(held) == null) {
                 return super.mobInteract(player, hand);
             }
             if (!level().isClientSide()) {
-                Training.tryStart((ServerLevel) level(), player, this, held);
+                Training.giveItem((ServerLevel) level(), player, this, held);
             }
             return InteractionResult.sidedSuccess(level().isClientSide());
         }
@@ -458,6 +596,7 @@ public class UnitEntity extends PathfinderMob {
             unit.put("Training", training.save());
         }
         unit.put("Stats", stats.save());
+        unit.putString("Look", BuiltInRegistries.VILLAGER_TYPE.getKey(getVillagerData().getType()).toString());
         tag.put("TdUnit", unit);
     }
 
@@ -478,6 +617,10 @@ public class UnitEntity extends PathfinderMob {
         applyClass(UnitClasses.getOrRecruit(savedClass), false);
         classId = savedClass != null ? savedClass : UnitClasses.RECRUIT_ID; // keep the id even if its mod is gone
         resource = Mth.clamp(unit.getDouble("Resource"), 0.0, getResourceCapacity());
+        ResourceLocation look = ResourceLocation.tryParse(unit.getString("Look"));
+        if (look != null) {
+            BuiltInRegistries.VILLAGER_TYPE.getOptional(look).ifPresent(type -> setVillagerData(getVillagerData().setType(type)));
+        }
     }
 
     // ---- Accessors --------------------------------------------------------------------------

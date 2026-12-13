@@ -52,7 +52,8 @@ public final class TdApi {
     static {
         for (StatType stat : List.of(StatType.MAX_HEALTH, StatType.ARMOR, StatType.DAMAGE, StatType.ATTACK_SPEED, StatType.RANGE,
                 StatType.MOVEMENT_SPEED, StatType.HEALTH_REGEN, StatType.MAX_MANA, StatType.MANA_REGEN, StatType.SPELL_POWER,
-                StatType.WORK_SPEED)) {
+                StatType.WORK_SPEED, StatType.BLOCK_CHANCE, StatType.TAUNT_RADIUS, StatType.PROJECTILE_SPEED,
+                StatType.FIRE_RATE, StatType.SPREAD, StatType.AIM_PREDICTION)) {
             STATS.register(stat.id().getPath(), () -> stat);
         }
         RESOURCES.register("mana", ManaResource::new);

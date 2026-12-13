@@ -2,7 +2,9 @@
 
 Melee guards with an iron sword. Your front line.
 
-**Train:** Iron Sword, 30 seconds at a Barracks.
+**Train:** give it any sword, 30 seconds at a Barracks. It fights with that sword, enchantments included.
+
+**Looks like:** a weaponsmith (eye patch, black apron) holding an iron sword.
 
 | Stat | Level 1 | Per level | Level 10 |
 | --- | --- | --- | --- |

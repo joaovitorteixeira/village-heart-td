@@ -4,7 +4,7 @@
 
 Mans a **Turret**, a Create machine that fires nuggets at monsters. On its own, an Engineer is a weak melee fighter.
 
-**Train:** Wrench, 40 seconds at a Barracks.
+**Train:** give it a Create wrench, 40 seconds at a Barracks.
 
 | Stat | Level 1 | Per level | Level 10 |
 | --- | --- | --- | --- |
@@ -15,16 +15,33 @@ Mans a **Turret**, a Create machine that fires nuggets at monsters. On its own, 
 | Range | 8 | | 8 |
 | Work Speed | 0 | +0.1 | +0.9 |
 
+**Looks like:** a toolsmith holding a wrench.
+
 ## The Turret
 
 - A Create kinetic block. Power it with a **shaft from below**. It draws **4 stress units per RPM**.
 - Load it with **iron nuggets** (or any nuggets) by right-clicking with them, or with a hopper or funnel. It holds
   9 stacks. Right-click with an empty hand to see its speed, ammo and whether it's manned.
 - It fires only while an **Engineer is posted within 3 blocks** of it.
-- Targets the nearest monster within **16 blocks** that it can see.
-- **Fire rate:** 1 shot per second at 32 RPM, scaling with speed (64 RPM = 2/s), up to 5 shots per second, and
-  +10% per level of the Engineer (Work Speed).
-- Each shot uses 1 nugget and 1 of the Engineer's **charge**.
+- A posted Engineer **stays at its Turret**: it doesn't walk off to fight monsters, even ones in its guard area.
+- Targets the nearest monster within its range that it can see.
+- **Each shot is a real projectile**: you see the nugget fly with a trail of sparks. It takes time to arrive, so a
+  monster that turns or speeds up can dodge it. The Turret aims a little ahead of moving targets, but not perfectly.
+- Each shot uses 1 nugget and 1 of the Engineer's **charge**. Kills give the Engineer XP.
+- Right-click it with an empty hand to see its stats.
+
+### Turret stats
+
+| Stat | Base | Meaning |
+| --- | --- | --- |
+| Damage | 4 | Damage per hit |
+| Range | 16 | Blocks |
+| Shot speed | 20 blocks/s | Faster shots dodge less |
+| Fire rate | 1 shot/s at 32 RPM | Scales with speed (64 RPM = 2/s, 16 RPM = 0.5/s), at most 5/s, +10% per Engineer Work Speed |
+| Spread | 1 | Random scatter of each shot |
+| Aim prediction | 50% | How far ahead of a moving target it aims |
+
+*Coming later:* Turret upgrades that raise these stats.
 
 ## Charge
 

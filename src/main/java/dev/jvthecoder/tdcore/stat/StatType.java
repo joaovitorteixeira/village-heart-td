@@ -31,6 +31,25 @@ public final class StatType {
     public static final StatType SPELL_POWER = new StatType("spell_power");
     /** Bonus to work speed (Engineers, chores): 0.1 means +10%. */
     public static final StatType WORK_SPEED = new StatType("work_speed");
+    /** Chance (0 to 1) to block a hit from the front while holding a shield. Capped at {@link #MAX_BLOCK_CHANCE}. */
+    public static final StatType BLOCK_CHANCE = new StatType("block_chance");
+    /** Blocks. Monsters this close that are attacking someone else switch to this unit. 0 = no taunt. */
+    public static final StatType TAUNT_RADIUS = new StatType("taunt_radius");
+
+    // Machine stats (Turrets now; other towers later). Upgrades will add StatModifiers to them.
+    /** Projectile speed in blocks per tick (1.0 = 20 blocks per second). Slow shots can miss fast mobs. */
+    public static final StatType PROJECTILE_SPEED = new StatType("projectile_speed");
+    /** Shots per second at the reference power (for Create Turrets: at 32 RPM). */
+    public static final StatType FIRE_RATE = new StatType("fire_rate");
+    /** Random spread of each shot, in vanilla inaccuracy units (0 = perfect aim; a skeleton on Hard is 2). */
+    public static final StatType SPREAD = new StatType("spread");
+    /**
+     * How much a machine leads a moving target: 0 aims where it is, 1 aims where it will be if it keeps
+     * moving the same way. A mob that turns or speeds up can still dodge.
+     */
+    public static final StatType AIM_PREDICTION = new StatType("aim_prediction");
+
+    public static final double MAX_BLOCK_CHANCE = 0.9;
 
     /**
      * Reads a stat id from JSON or NBT. A bare name ({@code "armor"}) means {@code tdcore:armor}, so

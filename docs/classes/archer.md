@@ -2,7 +2,9 @@
 
 Ranged damage with a bow. Needs arrows.
 
-**Train:** Bow, 40 seconds at a Barracks.
+**Train:** give it a bow, 40 seconds at a Barracks. It shoots with that bow, so Power, Punch and Flame apply.
+
+**Looks like:** a fletcher (feathered hat) holding a bow.
 
 | Stat | Level 1 | Per level | Level 10 |
 | --- | --- | --- | --- |

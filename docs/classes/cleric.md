@@ -2,7 +2,9 @@
 
 Healer. Throws splash potions of Healing at hurt allies.
 
-**Train:** Brewing Stand, 50 seconds at a Barracks.
+**Train:** give it a brewing stand, 50 seconds at a Barracks.
+
+**Looks like:** a cleric in a purple robe.
 
 | Stat | Level 1 | Per level | Level 10 |
 | --- | --- | --- | --- |

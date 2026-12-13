@@ -8,6 +8,12 @@ through friends. (A Cleric's healing potions do hit friends: that's how they hea
 Place them with the **Recruit Spawn Egg**. A new unit is always a **[Recruit](classes/recruit.md)**. Train it into a
 class at a [Barracks](barracks.md).
 
+## How to tell what a unit is
+
+Units dress for their class: an Archer wears the fletcher's feathered hat and holds a bow, a Mage wears the
+librarian's red hat and reads its spell book, and so on. The badge on the belt shows its level. See the table in
+[Classes](classes/README.md#telling-classes-apart).
+
 ## Checking a unit
 
 Right-click a unit with an empty hand to see:
@@ -40,6 +46,8 @@ Every unit has a **post**, a block it guards.
 | Max Mana / Mana Regen | Mage mana pool and mana per second |
 | Spell Power | Not used yet (*coming later*) |
 | Work Speed | Engineers: faster Turret fire and charge (+0.1 = +10%) |
+| Block Chance | With a shield: chance to block a hit from the front (max 90%) |
+| Taunt Radius | Pulls monsters within this many blocks onto itself every 2 seconds |
 
 Stats come from the unit's class and grow every level. Each class page lists its numbers.
 

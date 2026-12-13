@@ -1,6 +1,7 @@
 package dev.jvthecoder.tdcore.unit;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.jvthecoder.tdcore.TdCore;
 import dev.jvthecoder.tdcore.api.TrainingRequirement;
@@ -23,12 +24,14 @@ import java.util.Optional;
  * <pre>{@code
  * {
  *   "requires_mod": "ars_nouveau",                       // optional: skipped (with a log line) when missing
- *   "training": { "item": "minecraft:bow", "coins": 30, "ticks": 600, "requirements": [ ... ] },
+ *   "training": { "items": { "mainhand": "#minecraft:swords", "offhand": "minecraft:shield" },
+ *                 "coins": 30, "ticks": 600, "requirements": [ ... ] },  // or "item": "minecraft:bow" (main hand)
  *   "resource": { "type": "tdcore:arrows", "max": 32, "regen": 0.2 },
  *   "attack": { "type": "tdcore:arrow" },
  *   "base_stats": { "max_health": 18, "damage": 4, "range": 16 },
  *   "per_level": { "damage": 0.4 },
- *   "equipment": { "mainhand": "minecraft:bow" },
+ *   "equipment": { "mainhand": "minecraft:bow" },         // shown in the unit's crossed arms (offhand: at its side)
+ *   "profession": "minecraft:fletcher",                  // outfit; any villager profession, default none
  *   "promotes_to": [ { "class": "tdcore:marksman", "level": 5 } ]
  * }
  * }</pre>
@@ -42,9 +45,11 @@ public record UnitClass(
         Map<StatType, Double> baseStats,
         Map<StatType, Double> perLevel,
         Map<EquipmentSlot, Item> equipment,
-        List<Promotion> promotesTo) {
+        List<Promotion> promotesTo,
+        ResourceLocation profession) {
 
     private static final ResourceLocation UNNAMED = TdCore.id("unnamed");
+    public static final ResourceLocation NO_PROFESSION = ResourceLocation.withDefaultNamespace("none");
     private static final Codec<Map<StatType, Double>> STATS = Codec.unboundedMap(StatType.CODEC, Codec.DOUBLE);
 
     public static final Codec<UnitClass> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -56,12 +61,13 @@ public record UnitClass(
             STATS.optionalFieldOf("per_level", Map.of()).forGetter(UnitClass::perLevel),
             Codec.unboundedMap(EquipmentSlot.CODEC, BuiltInRegistries.ITEM.byNameCodec())
                     .optionalFieldOf("equipment", Map.of()).forGetter(UnitClass::equipment),
-            Promotion.CODEC.listOf().optionalFieldOf("promotes_to", List.of()).forGetter(UnitClass::promotesTo)
-    ).apply(i, (mod, training, resource, attack, base, perLevel, equipment, promotes) ->
-            new UnitClass(UNNAMED, mod, training, resource, attack, base, perLevel, equipment, promotes)));
+            Promotion.CODEC.listOf().optionalFieldOf("promotes_to", List.of()).forGetter(UnitClass::promotesTo),
+            ResourceLocation.CODEC.optionalFieldOf("profession", NO_PROFESSION).forGetter(UnitClass::profession)
+    ).apply(i, (mod, training, resource, attack, base, perLevel, equipment, promotes, profession) ->
+            new UnitClass(UNNAMED, mod, training, resource, attack, base, perLevel, equipment, promotes, profession)));
 
     public UnitClass withId(ResourceLocation newId) {
-        return new UnitClass(newId, requiresMod, training, resource, attack, baseStats, perLevel, equipment, promotesTo);
+        return new UnitClass(newId, requiresMod, training, resource, attack, baseStats, perLevel, equipment, promotesTo, profession);
     }
 
     /** Every base stat at this level: the class values, the per-level bonus, and what the resource adds. */
@@ -76,14 +82,32 @@ public record UnitClass(
         return "unit." + id.getNamespace() + "." + id.getPath();
     }
 
-    /** Turning a Recruit into this class at a Barracks. Coins are announced until coins exist (milestone 4). */
-    public record Training(Item item, int coins, int ticks, List<TrainingRequirement> requirements) {
-        public static final Codec<Training> CODEC = RecordCodecBuilder.create(i -> i.group(
-                BuiltInRegistries.ITEM.byNameCodec().fieldOf("item").forGetter(Training::item),
+    /**
+     * Turning a Recruit into this class at a Barracks. {@code items} is the kit the player hands over,
+     * by slot: each item goes into the unit's hand and stays there (with its enchantments). A class
+     * trains once the unit holds everything it lists. {@code "item"} is short for a main-hand item.
+     * Coins are announced until coins exist (milestone 4).
+     */
+    public record Training(Map<EquipmentSlot, ItemMatcher> items, int coins, int ticks, List<TrainingRequirement> requirements) {
+        private static final Codec<Map<EquipmentSlot, ItemMatcher>> SLOTS = Codec.unboundedMap(EquipmentSlot.CODEC, ItemMatcher.CODEC);
+
+        public static final Codec<Training> CODEC = RecordCodecBuilder.<Training>create(i -> i.group(
+                ItemMatcher.CODEC.optionalFieldOf("item").forGetter(t -> Optional.empty()),
+                SLOTS.optionalFieldOf("items", Map.of()).forGetter(Training::items),
                 Codec.intRange(0, 1_000_000).optionalFieldOf("coins", 0).forGetter(Training::coins),
                 Codec.intRange(1, 72_000).optionalFieldOf("ticks", 600).forGetter(Training::ticks),
                 TrainingRequirement.CODEC.listOf().optionalFieldOf("requirements", List.of()).forGetter(Training::requirements)
-        ).apply(i, Training::new));
+        ).apply(i, (item, items, coins, ticks, requirements) -> {
+            Map<EquipmentSlot, ItemMatcher> all = new java.util.EnumMap<>(EquipmentSlot.class);
+            all.putAll(items);
+            item.ifPresent(matcher -> all.putIfAbsent(EquipmentSlot.MAINHAND, matcher));
+            return new Training(Map.copyOf(all), coins, ticks, requirements);
+        })).validate(t -> t.items().isEmpty() ? DataResult.error(() -> "Training needs an \"item\" or \"items\"") : DataResult.success(t));
+
+        /** True if the unit holds every item of the kit. */
+        public boolean isMetBy(UnitEntity unit) {
+            return items.entrySet().stream().allMatch(e -> e.getValue().test(unit.getItemBySlot(e.getKey())));
+        }
     }
 
     /** An advanced class this one can become at a level. Loaded now; promoting comes later. */

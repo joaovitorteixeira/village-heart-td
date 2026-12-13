@@ -12,25 +12,34 @@ More beds, more units. If the board says *no beds*, place some nearby.
 
 ## Training a Recruit
 
-Only **Recruits** can train. Hold a class's training item and use it on a Recruit:
+Training works by **handing a Recruit its gear**. Hold an item and right-click the Recruit: the item goes straight
+into its hands (you see it holding it), and it keeps that exact item, enchantments included, for the rest of its
+life. When the Recruit holds a full **kit**, it starts training as that class.
 
-| Class | Item | Time |
+| Class | Kit | Time |
 | --- | --- | --- |
-| [Militia](classes/militia.md) | Iron Sword | 30 s |
-| [Archer](classes/archer.md) | Bow | 40 s |
-| [Cleric](classes/cleric.md) | Brewing Stand | 50 s |
-| [Apprentice Mage](classes/apprentice-mage.md) | Novice Spell Book (Ars Nouveau) | 2 min |
-| [Engineer](classes/engineer.md) | Wrench (Create) | 40 s |
+| [Militia](classes/militia.md) | Any sword | 30 s |
+| [Shieldbearer](classes/shieldbearer.md) | Any sword + a shield | 40 s |
+| [Archer](classes/archer.md) | A bow | 40 s |
+| [Cleric](classes/cleric.md) | A brewing stand | 50 s |
+| [Apprentice Mage](classes/apprentice-mage.md) | Any Ars Nouveau spell book | 2 min |
+| [Engineer](classes/engineer.md) | A Create wrench | 40 s |
+
+- **Shieldbearer:** give a sword (it starts training as Militia), then a shield: the training switches to
+  Shieldbearer. Shield first works too: the Recruit holds it and waits for a sword.
+- **Better gear, better unit:** a Sharpness sword hits harder, a Power bow shoots harder, and a Mage casts the spell
+  selected in its book (see [Apprentice Mage](classes/apprentice-mage.md)).
+- **Swapping:** give a trained unit a new item of its own kit (a better sword for a Militia) and it swaps, giving you
+  the old one back. A trained unit can't change class.
+- **Death:** a unit drops the items you gave it when it dies.
 
 Training starts if:
 
 1. a Barracks Board is **within 16 blocks** of the Recruit,
-2. that Barracks has a **free bed**,
-3. the Recruit isn't already training.
+2. that Barracks has a **free bed**.
 
-The item is used up (not in creative). The Recruit walks to the board, and the timer only runs while it's **within
-3 blocks of the board**. When done, it switches to its new class at level 1 with full equipment and resource, and
-guards the spot where it finished.
+The Recruit walks to the board, and the timer only runs while it's **within 3 blocks of the board**. When done, it
+becomes its new class at level 1 with a full resource pool, and guards the spot where it finished.
 
 Right-click a training Recruit with an empty hand to see its progress.
 

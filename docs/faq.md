@@ -15,6 +15,13 @@ message when placing tells you which.
 Make sure you're holding the Path Marker in your main hand and clicking the Portal block itself. You should see
 "Editing the Portal at…" and particles along the lane.
 
+**I right-clicked a Recruit with an item and nothing happened.**
+Only kit items work: any sword, a shield, a bow, a brewing stand, an Ars spell book or a Create wrench. If the
+Recruit is already trained, it only swaps items of its own class.
+
+**I gave a shield and it isn't training.**
+A Shieldbearer needs a sword too. The Recruit holds the shield and waits for the sword.
+
 **Training says "No Barracks Board within 16 blocks".**
 Bring the Recruit closer to a board, or place one near it.
 

@@ -12,16 +12,18 @@ All of these are in the **Tower Defense** creative tab.
 | **Commander's Baton** | Use on a unit to select it (the Baton glows), then on a block to make it the unit's post. | [Units](units.md#posts-and-guard-area) |
 | **Turret** *(Create)* | Kinetic block that fires nuggets while an Engineer mans it. Mined with a pickaxe. | [Engineer](classes/engineer.md) |
 
-## Training items
+## Training kits
 
-These are normal items from Minecraft or the other mods. Using one on a Recruit near a Barracks trains it.
+Normal items from Minecraft or the other mods. Right-click a Recruit with one near a Barracks: the Recruit keeps the
+item and uses it. See [Barracks and training](barracks.md#training-a-recruit).
 
-| Item | Class |
+| Kit | Class |
 | --- | --- |
-| Iron Sword | [Militia](classes/militia.md) |
+| Any sword | [Militia](classes/militia.md) |
+| Any sword + shield | [Shieldbearer](classes/shieldbearer.md) |
 | Bow | [Archer](classes/archer.md) |
 | Brewing Stand | [Cleric](classes/cleric.md) |
-| Novice Spell Book (Ars Nouveau) | [Apprentice Mage](classes/apprentice-mage.md) |
+| Any spell book (Ars Nouveau) | [Apprentice Mage](classes/apprentice-mage.md) |
 | Wrench (Create) | [Engineer](classes/engineer.md) |
 
 ## Supplies

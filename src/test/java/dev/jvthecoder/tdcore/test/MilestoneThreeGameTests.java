@@ -154,8 +154,8 @@ public final class MilestoneThreeGameTests {
         helper.assertTrue(recruit.isRecruit(), "A new unit should be a Recruit");
         Player player = helper.makeMockPlayer(GameType.CREATIVE);
 
-        helper.assertTrue(Training.tryStart(helper.getLevel(), player, recruit, new ItemStack(Items.BOW)), "Training did not start");
-        helper.assertFalse(Training.tryStart(helper.getLevel(), player, second, new ItemStack(Items.BOW)),
+        helper.assertTrue(Training.giveItem(helper.getLevel(), player, recruit, new ItemStack(Items.BOW)), "Training did not start");
+        helper.assertFalse(Training.giveItem(helper.getLevel(), player, second, new ItemStack(Items.BOW)),
                 "A second Recruit trained with only one bed");
 
         BlockPos absoluteBoard = helper.absolutePos(board);
@@ -214,7 +214,7 @@ public final class MilestoneThreeGameTests {
     @GameTest(template = TestArenas.ARENA, batch = "m3_classes")
     public static void classesLoadFromJson(GameTestHelper helper) {
         TestArenas.floor(helper, 21);
-        for (String name : new String[]{"recruit", "militia", "archer", "cleric"}) {
+        for (String name : new String[]{"recruit", "militia", "archer", "cleric", "shieldbearer"}) {
             helper.assertTrue(UnitClasses.get(TdCore.id(name)) != null, "Class " + name + " did not load");
         }
         boolean ars = ModList.get().isLoaded(Compat.ARS_NOUVEAU);

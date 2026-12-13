@@ -29,7 +29,8 @@ public class UnitMeleeAttackGoal extends MeleeAttackGoal {
     }
 
     private boolean isMelee() {
-        return !unit.isTraining() && unit.getAttack().role() == UnitAttack.Role.MELEE;
+        // A unit manning a machine (an Engineer at its Turret) stays put instead of chasing.
+        return !unit.isTraining() && !unit.isHoldingStation() && unit.getAttack().role() == UnitAttack.Role.MELEE;
     }
 
     @Override

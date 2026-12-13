@@ -34,12 +34,13 @@ Place a **Barracks Board** near your base and put **beds within 8 blocks** of it
 
 ## 5. Get Recruits and train them
 
-Use the **Recruit Spawn Egg** to place villager units. Every new unit is a **Recruit**. Use a training item on a Recruit
-near the Barracks:
+Use the **Recruit Spawn Egg** to place villager units. Every new unit is a **Recruit**. Hand it its gear: hold the
+item and right-click the Recruit near the Barracks. It takes the item into its hands and keeps it (enchantments too).
 
-- **Iron Sword**: Militia (melee)
-- **Bow**: Archer (ranged)
-- **Brewing Stand**: Cleric (healer)
+- **A sword**: Militia (melee)
+- **A sword, then a shield**: Shieldbearer (tank)
+- **A bow**: Archer (ranged)
+- **A brewing stand**: Cleric (healer)
 
 The Recruit walks to the board, trains there for 30–50 seconds, and comes out as the new class. Right-click it with
 an empty hand to see its training progress. Details are in [Barracks and training](barracks.md).
@@ -51,7 +52,8 @@ the unit's **post**: it guards the area around it and walks back when idle.
 
 Good first setup:
 
-- 2–3 **Militia** on the lane near the Heart.
+- 1 **Shieldbearer** at the front of the lane, facing it.
+- 2 **Militia** next to it.
 - 1–2 **Archers** a few blocks behind them. Put a chest of arrows next to them (they refill from chests within
   3 blocks of their post).
 - 1 **Cleric** in the middle, close enough to reach everyone.

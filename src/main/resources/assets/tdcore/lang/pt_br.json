@@ -63,7 +63,7 @@
   "message.tdcore.unit_resource": "%s: %s/%s",
   "message.tdcore.recruit_hint": "Use o item de treino de uma classe neste Recruta perto de um Quadro do Quartel para treiná-lo",
   "message.tdcore.training_status": "Treinando como %s: %s%% (faltam %ss)",
-  "message.tdcore.training_not_recruit": "Só Recrutas podem treinar para uma classe",
+  "message.tdcore.training_not_recruit": "Unidades treinadas só trocam itens da própria classe (uma arma melhor, por exemplo)",
   "message.tdcore.training_busy": "Este Recruta já está treinando",
   "message.tdcore.training_no_barracks": "Nenhum Quadro do Quartel a até %s blocos",
   "message.tdcore.training_no_bed": "O Quartel está cheio (%s/%s camas). Coloque mais camas perto do quadro",
@@ -80,5 +80,11 @@
   "unit.resource.tdcore.rotational_charge": "Carga",
   "message.tdcore.turret_status": "Torreta: %s RPM, %s pepitas, %s",
   "message.tdcore.turret_manned": "operada",
-  "message.tdcore.turret_unmanned": "nenhum Engenheiro a até 3 blocos"
+  "message.tdcore.turret_unmanned": "nenhum Engenheiro a até 3 blocos",
+  "unit.tdcore.shieldbearer": "Escudeiro",
+  "entity.tdcore.turret_shot": "Disparo de Torreta",
+  "message.tdcore.turret_stats": "Dano %s, alcance %s, velocidade do disparo %s blocos/s, %s disparos/s",
+  "message.tdcore.training_kit_incomplete": "Guardado. Entregue o resto do kit de uma classe para começar o treino: %s",
+  "message.tdcore.training_switched": "Kit completo: agora treinando como %s (%ss no Quartel)",
+  "message.tdcore.unit_takes_item": "%s agora usa %s"
 }
