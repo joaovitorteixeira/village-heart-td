@@ -52,6 +52,6 @@ Mans a **Turret**, a Create machine that fires nuggets at monsters. On its own, 
 
 ## Tips
 
-- Post the Engineer right next to the Turret with the Baton.
+- Post the Engineer right next to the Turret with the Sceptre.
 - Feed nuggets with a hopper from a chest, or straight from a Create crushing line.
 - An overstressed network stops the Turret.

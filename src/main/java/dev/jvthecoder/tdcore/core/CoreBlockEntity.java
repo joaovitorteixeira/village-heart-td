@@ -8,12 +8,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.BossEvent;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -22,7 +19,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
@@ -33,18 +29,12 @@ import java.util.List;
  */
 public class CoreBlockEntity extends BlockEntity {
     public static final int DEFAULT_MAX_HEALTH = 200;
-    private static final double BOSS_BAR_RANGE = 48.0;
     private static final double LURE_RANGE = 32.0;
     public static final double CONTACT_RANGE = 1.0;
     private static final double FALLBACK_MONSTER_DAMAGE = 2.0;
 
     private int maxHealth = DEFAULT_MAX_HEALTH;
     private int health = DEFAULT_MAX_HEALTH;
-
-    private final ServerBossEvent bossBar = new ServerBossEvent(
-            Component.translatable("bossbar.tdcore.core"),
-            BossEvent.BossBarColor.PURPLE,
-            BossEvent.BossBarOverlay.NOTCHED_10);
 
     public CoreBlockEntity(BlockPos pos, BlockState state) {
         super(TdRegistries.CORE_BE.get(), pos, state);
@@ -57,10 +47,6 @@ public class CoreBlockEntity extends BlockEntity {
         long time = level.getGameTime();
         if (time % 20 == 0) {
             core.takeContactDamage(serverLevel, pos);
-            if (core.isRemoved()) {
-                return;
-            }
-            core.updateBossBar(serverLevel, pos);
         }
         if (time % 40 == 0) {
             core.lureMonsters(serverLevel, pos);
@@ -101,7 +87,6 @@ public class CoreBlockEntity extends BlockEntity {
     }
 
     private void onDestroyed(ServerLevel level, BlockPos pos) {
-        bossBar.removeAllPlayers();
         if (pos.equals(WaveDirector.get(level.getServer()).getCorePos())) {
             WaveDirector.get(level.getServer()).onCoreDestroyed(level);
         }
@@ -119,28 +104,6 @@ public class CoreBlockEntity extends BlockEntity {
                 monster.getNavigation().moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 1.0);
             }
         }
-    }
-
-    private void updateBossBar(ServerLevel level, BlockPos pos) {
-        bossBar.setProgress(maxHealth > 0 ? health / (float) maxHealth : 0.0F);
-        Vec3 center = Vec3.atCenterOf(pos);
-        double rangeSqr = BOSS_BAR_RANGE * BOSS_BAR_RANGE;
-        for (ServerPlayer player : List.copyOf(bossBar.getPlayers())) {
-            if (player.isRemoved() || player.level() != level || player.distanceToSqr(center) > rangeSqr) {
-                bossBar.removePlayer(player);
-            }
-        }
-        for (ServerPlayer player : level.players()) {
-            if (player.distanceToSqr(center) <= rangeSqr) {
-                bossBar.addPlayer(player);
-            }
-        }
-    }
-
-    @Override
-    public void setRemoved() {
-        super.setRemoved();
-        bossBar.removeAllPlayers();
     }
 
     public int getHealth() {

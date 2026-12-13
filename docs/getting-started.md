@@ -14,19 +14,15 @@ There can only be one Heart per world. You can still pick it up and move it unti
 Walk **at least 24 blocks** away and place a **Spawn Portal**. Monsters come out of it. The first Portal opens at
 round 1. Extra Portals open at rounds 6, 11 and 21, in the order you placed them.
 
-## 3. Draw the lane
+## 3. Look at the path
 
-Hold the **Path Marker**:
+Monsters find their own way from each Portal to the Heart: the shortest walk around whatever is in the way. Hold the
+**Path Lens** to see it, as a violet trail on the ground with cyan sparks moving the way they walk. Use it to see how
+long each path is.
 
-1. Use it on the Portal to select it.
-2. Use it on the ground along the route you want monsters to take. Each click adds a waypoint.
-   Keep waypoints within 32 blocks of each other.
-3. While you hold the Marker, the lane is shown with particles.
-
-Sneak + use in the air removes the last waypoint. Sneak + use on the Portal clears the whole lane.
-
-Monsters walk waypoint to waypoint and then to the Heart. If you wall the lane, they break through, so walls only
-slow them down.
+You can't draw the path, but you can bend it: build walls and the path goes around them, past your defenders. It
+updates a couple of seconds after you build. If you wall the Heart in completely, the trail turns red where monsters
+will break through, so walls can slow them but never seal the Heart.
 
 ## 4. Build a Barracks
 
@@ -47,7 +43,7 @@ an empty hand to see its training progress. Details are in [Barracks and trainin
 
 ## 6. Post your units
 
-Hold the **Commander's Baton**. Use it on a unit to select it, then on a block to send the unit there. That block is
+Hold the **Command Sceptre**. Use it on a unit to select it, then on a block to send the unit there. That block is
 the unit's **post**: it guards the area around it and walks back when idle.
 
 Good first setup:

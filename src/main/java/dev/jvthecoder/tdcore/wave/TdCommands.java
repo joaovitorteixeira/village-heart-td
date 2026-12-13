@@ -31,6 +31,10 @@ public final class TdCommands {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("td")
                 .then(Commands.literal("status").executes(TdCommands::status))
+                .then(Commands.literal("guide").executes(ctx -> {
+                    dev.jvthecoder.tdcore.guide.GuideBook.give(ctx.getSource().getPlayerOrException());
+                    return 1;
+                }))
                 .then(Commands.literal("start").requires(s -> s.hasPermission(2)).executes(ctx -> {
                     boolean ok = director(ctx).skipPreparation(server(ctx), ctx.getSource().getPlayer());
                     return reply(ctx, ok ? "Preparation skipped." : "Not in Preparation.", ok);

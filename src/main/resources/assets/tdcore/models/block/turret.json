@@ -1,8 +1,6 @@
 {
-  "parent": "minecraft:block/cube_bottom_top",
+  "parent": "minecraft:block/cube_all",
   "textures": {
-    "top": "create:block/brass_casing",
-    "bottom": "create:block/gearbox",
-    "side": "create:block/andesite_casing"
+    "all": "tdcore:block/turret"
   }
 }

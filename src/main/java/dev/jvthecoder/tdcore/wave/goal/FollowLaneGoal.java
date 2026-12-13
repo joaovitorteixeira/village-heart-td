@@ -4,6 +4,7 @@ import dev.jvthecoder.tdcore.api.EnemyBehavior;
 import dev.jvthecoder.tdcore.config.TdConfig;
 import dev.jvthecoder.tdcore.core.CoreBlockEntity;
 import dev.jvthecoder.tdcore.registry.TdRegistries;
+import dev.jvthecoder.tdcore.wave.LaneRoutes;
 import dev.jvthecoder.tdcore.wave.WaveDirector;
 import dev.jvthecoder.tdcore.wave.WaveMobs;
 import dev.jvthecoder.tdcore.wave.role.EnemyRole;
@@ -22,12 +23,13 @@ import java.util.EnumSet;
 import java.util.List;
 
 /**
- * Walks a wave mob along its Portal's lane, one waypoint at a time, then to the Core. Pathing only
- * between nearby waypoints keeps each path search short. If the mob stops making progress, it breaks
+ * Walks a wave mob along its Portal's route (see {@link LaneRoutes}) a few blocks at a time, then to the
+ * Core. Pathing only to a point just ahead keeps each path search short. If the mob stops making progress, it breaks
  * the block in its way, so players can slow a lane with walls but can't seal the Core.
  */
 public class FollowLaneGoal extends Goal {
-    private static final double WAYPOINT_REACHED = 2.5;
+    /** How many route steps ahead of itself a mob walks to; short paths stay cheap and well inside its follow range. */
+    private static final int LOOKAHEAD = 10;
     private static final double CORE_REACHED_SQR = 2.0 * 2.0;
     /** A mob breaks a block only from this close (blocks from the block's center). */
     private static final double DIG_REACH = 2.6;
@@ -47,6 +49,9 @@ public class FollowLaneGoal extends Goal {
     private int stuckChecks;
     private Vec3 lastCheckPos = Vec3.ZERO;
     private double lastCheckDist = Double.MAX_VALUE;
+    /** How far along its route the mob is (the nearest route step), and where it was at the last check. */
+    private int routeIndex = -1;
+    private int lastCheckRouteIndex = -1;
     @Nullable
     private BlockPos digPos;
     private int digTicks;
@@ -80,6 +85,7 @@ public class FollowLaneGoal extends Goal {
         stuckChecks = 0;
         lastCheckPos = mob.position();
         lastCheckDist = Double.MAX_VALUE;
+        lastCheckRouteIndex = -1;
     }
 
     @Override
@@ -125,13 +131,15 @@ public class FollowLaneGoal extends Goal {
             // arrows and walking forward again moves plenty but gets nowhere.
             double distNow = Math.sqrt(horizontalDistSqr(dest));
             boolean moved = mob.position().distanceToSqr(lastCheckPos) >= STUCK_DISTANCE_SQR;
-            boolean closer = lastCheckDist - distNow >= STUCK_DISTANCE;
+            // The destination moves ahead along the route as the mob walks, so moving along the route counts too.
+            boolean closer = lastCheckDist - distNow >= STUCK_DISTANCE || routeIndex > lastCheckRouteIndex;
             stuckChecks = moved && closer ? 0 : stuckChecks + 1;
             if (blockedPathEndsHere() && blockAhead(dest) != null) {
                 stuckChecks = Math.max(stuckChecks, 99); // the path itself says the way is shut
             }
             lastCheckPos = mob.position();
             lastCheckDist = distNow;
+            lastCheckRouteIndex = routeIndex;
             // Sappers start breaking walls as soon as they stall; others wait a little longer. A role
             // (Digger, Warp Mage...) can change the wait and handle the block its own way.
             EnemyRole role = WaveMobs.role(mob);
@@ -155,7 +163,11 @@ public class FollowLaneGoal extends Goal {
         return WaveDirector.get(((ServerLevel) mob.level()).getServer());
     }
 
-    /** The next waypoint not yet reached, or the Core once the lane is done. Null if there's no Core here. */
+    /**
+     * A point a little way ahead along the Portal's route (see {@link LaneRoutes}), or the Core near the end.
+     * The mob finds itself on the route each time, so a route that bends around a new wall is picked up at
+     * once. Null if there's no Core here.
+     */
     @Nullable
     private BlockPos destination() {
         if (!(mob.level() instanceof ServerLevel level)) {
@@ -167,19 +179,28 @@ public class FollowLaneGoal extends Goal {
             return null;
         }
         BlockPos portal = WaveMobs.portal(mob);
-        List<BlockPos> lane = portal == null ? List.of() : director.getLane(portal);
-        int index = WaveMobs.waypoint(mob);
-        while (index < lane.size() && reached(lane.get(index))) {
-            index++;
-            WaveMobs.setWaypoint(mob, index);
+        List<BlockPos> route = portal == null ? List.of() : LaneRoutes.route(level, portal).nodes();
+        if (route.isEmpty()) {
+            routeIndex = -1;
+            return core;
         }
-        return index < lane.size() ? lane.get(index) : core;
-    }
-
-    private boolean reached(BlockPos waypoint) {
-        double dx = mob.getX() - (waypoint.getX() + 0.5);
-        double dz = mob.getZ() - (waypoint.getZ() + 0.5);
-        return dx * dx + dz * dz <= WAYPOINT_REACHED * WAYPOINT_REACHED && Math.abs(mob.getY() - waypoint.getY()) < 3.0;
+        int nearest = 0;
+        double best = Double.MAX_VALUE;
+        for (int i = 0; i < route.size(); i++) {
+            BlockPos node = route.get(i);
+            double dx = mob.getX() - (node.getX() + 0.5);
+            double dy = (mob.getY() - node.getY()) * 2;
+            double dz = mob.getZ() - (node.getZ() + 0.5);
+            double d = dx * dx + dy * dy + dz * dz;
+            if (d <= best) {
+                best = d;
+                nearest = i;
+            }
+        }
+        routeIndex = nearest;
+        int ahead = nearest + LOOKAHEAD;
+        // Near the end of the route: go for the Core (and dig toward it if the route stopped at a wall).
+        return ahead >= route.size() - 1 ? core : route.get(ahead);
     }
 
     // ---- Breaking blocked lanes --------------------------------------------------------------

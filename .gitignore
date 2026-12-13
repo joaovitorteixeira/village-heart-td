@@ -13,3 +13,6 @@ out/
 # editor swap files
 *.swp
 *.swo
+
+# Python bytecode from docs/visual-identity/tools
+__pycache__/

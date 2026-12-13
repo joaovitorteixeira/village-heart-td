@@ -1,3 +1,6 @@
 {
-  "parent": "minecraft:block/fletching_table"
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "tdcore:block/barracks_board"
+  }
 }
