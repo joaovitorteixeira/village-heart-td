@@ -21,6 +21,22 @@
     "mainhand": [
       { "item": "minecraft:diamond_sword", "min_level": 5 },
       { "item": "minecraft:netherite_sword", "min_level": 8 }
+    ],
+    "head": [
+      { "item": "minecraft:diamond_helmet", "min_level": 5 },
+      { "item": "minecraft:netherite_helmet", "min_level": 8 }
+    ],
+    "chest": [
+      { "item": "minecraft:diamond_chestplate", "min_level": 5 },
+      { "item": "minecraft:netherite_chestplate", "min_level": 8 }
+    ],
+    "legs": [
+      { "item": "minecraft:diamond_leggings", "min_level": 5 },
+      { "item": "minecraft:netherite_leggings", "min_level": 8 }
+    ],
+    "feet": [
+      { "item": "minecraft:diamond_boots", "min_level": 5 },
+      { "item": "minecraft:netherite_boots", "min_level": 8 }
     ]
   },
   "equipment": { "mainhand": "minecraft:iron_sword" },

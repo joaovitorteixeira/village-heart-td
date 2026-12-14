@@ -84,6 +84,9 @@ public class UnitEntity extends PathfinderMob implements VillagerDataHolder {
     /** Outfit (class profession), biome look and level badge, synced so the client can draw them. */
     private static final EntityDataAccessor<VillagerData> DATA_LOOK =
             SynchedEntityData.defineId(UnitEntity.class, EntityDataSerializers.VILLAGER_DATA);
+    /** Post position, synced so client-side code (screens, renderers) can read it. */
+    private static final EntityDataAccessor<Optional<BlockPos>> DATA_POST =
+            SynchedEntityData.defineId(UnitEntity.class, EntityDataSerializers.OPTIONAL_BLOCK_POS);
     private static final int TAUNT_INTERVAL = 40;
     public static final int MAX_NAME = 32;
 
@@ -93,8 +96,6 @@ public class UnitEntity extends PathfinderMob implements VillagerDataHolder {
     private int classGeneration = -1;
     private int unitLevel = 1;
     private int xp = 0;
-    @Nullable
-    private BlockPos post;
     /** The Barracks this unit lives at (takes one of its beds). */
     @Nullable
     private BlockPos home;
@@ -117,6 +118,7 @@ public class UnitEntity extends PathfinderMob implements VillagerDataHolder {
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(DATA_LOOK, new VillagerData(VillagerType.PLAINS, VillagerProfession.NONE, 1));
+        builder.define(DATA_POST, Optional.empty());
     }
 
     @Override
@@ -351,11 +353,11 @@ public class UnitEntity extends PathfinderMob implements VillagerDataHolder {
 
     @Nullable
     public BlockPos getPost() {
-        return post;
+        return entityData.get(DATA_POST).orElse(null);
     }
 
     public void setPost(@Nullable BlockPos post) {
-        this.post = post;
+        entityData.set(DATA_POST, Optional.ofNullable(post));
     }
 
     @Nullable
@@ -368,6 +370,7 @@ public class UnitEntity extends PathfinderMob implements VillagerDataHolder {
     }
 
     public boolean isInGuardArea(LivingEntity target) {
+        BlockPos post = getPost();
         if (post == null) {
             return true;
         }
@@ -406,8 +409,8 @@ public class UnitEntity extends PathfinderMob implements VillagerDataHolder {
         xp = 0;
         applyClass(trained, true);
         home = barracks;
-        if (post == null) {
-            post = blockPosition();
+        if (getPost() == null) {
+            setPost(blockPosition());
         }
         playSound(SoundEvents.VILLAGER_CELEBRATE, 1.0F, 1.0F);
     }
@@ -421,8 +424,8 @@ public class UnitEntity extends PathfinderMob implements VillagerDataHolder {
             return;
         }
         getUnitClass(); // picks up a /reload
-        if (post == null) {
-            post = blockPosition();
+        if (getPost() == null) {
+            setPost(blockPosition());
         }
         if (appliedStatsVersion != stats.version()) {
             applyStatsToAttributes(false);
@@ -438,7 +441,7 @@ public class UnitEntity extends PathfinderMob implements VillagerDataHolder {
             }
             refillResource();
         }
-        if (tickCount % TAUNT_INTERVAL == 0) {
+        if ((tickCount + getId()) % TAUNT_INTERVAL == 0) {
             taunt();
         }
     }
@@ -518,9 +521,10 @@ public class UnitEntity extends PathfinderMob implements VillagerDataHolder {
     protected void customServerAiStep() {
         super.customServerAiStep();
         LivingEntity target = getTarget();
-        if (target != null && (post != null && !isTraining())) {
+        BlockPos currentPost = getPost();
+        if (target != null && (currentPost != null && !isTraining())) {
             double leash = stats.get(StatType.RANGE) + LEASH_MARGIN;
-            if (target.distanceToSqr(Vec3.atCenterOf(post)) > leash * leash) {
+            if (target.distanceToSqr(Vec3.atCenterOf(currentPost)) > leash * leash) {
                 setTarget(null);
             }
         } else if (target != null && isTraining()) {
@@ -563,8 +567,8 @@ public class UnitEntity extends PathfinderMob implements VillagerDataHolder {
             if (UnitClasses.kitSlotFor(held) == null) {
                 return super.mobInteract(player, hand);
             }
-            if (!level().isClientSide()) {
-                Training.giveItem((ServerLevel) level(), player, this, held);
+            if (level() instanceof ServerLevel serverLevel) {
+                Training.giveItem(serverLevel, player, this, held);
             }
             return InteractionResult.sidedSuccess(level().isClientSide());
         }
@@ -593,11 +597,7 @@ public class UnitEntity extends PathfinderMob implements VillagerDataHolder {
     /** Puts the held armor piece on, handing back whatever the unit wore in that slot. */
     private void wearArmor(Player player, ItemStack held, EquipmentSlot slot) {
         if (!isRecruit() && !isTraining()) {
-            ArmorItem armorItem = (ArmorItem) held.getItem();
-            ResourceLocation matId = armorItem.getMaterial().unwrapKey()
-                    .map(k -> k.location()).orElse(ResourceLocation.withDefaultNamespace("unknown"));
-            int minLevel = "minecraft:netherite".equals(matId.toString()) ? 8 :
-                          "minecraft:diamond".equals(matId.toString()) ? 5 : 1;
+            int minLevel = getUnitClass().minLevelFor(slot, held);
             if (minLevel > getUnitLevel()) {
                 player.displayClientMessage(Component.translatable("message.tdcore.unit_level_too_low", minLevel)
                         .withStyle(ChatFormatting.RED), true);
@@ -659,8 +659,9 @@ public class UnitEntity extends PathfinderMob implements VillagerDataHolder {
         unit.putString("Class", classId.toString());
         unit.putInt("Level", unitLevel);
         unit.putInt("Xp", xp);
-        if (post != null) {
-            unit.putLong("Post", post.asLong());
+        BlockPos savedPost = getPost();
+        if (savedPost != null) {
+            unit.putLong("Post", savedPost.asLong());
         }
         if (home != null) {
             unit.putLong("Home", home.asLong());
@@ -683,7 +684,7 @@ public class UnitEntity extends PathfinderMob implements VillagerDataHolder {
         CompoundTag unit = tag.getCompound("TdUnit");
         unitLevel = Math.max(1, Math.min(MAX_LEVEL, unit.getInt("Level")));
         xp = unit.getInt("Xp");
-        post = unit.contains("Post") ? BlockPos.of(unit.getLong("Post")) : null;
+        setPost(unit.contains("Post") ? BlockPos.of(unit.getLong("Post")) : null);
         home = unit.contains("Home") ? BlockPos.of(unit.getLong("Home")) : null;
         training = unit.contains("Training", Tag.TAG_COMPOUND) ? Training.load(unit.getCompound("Training")) : null;
         stats.load(unit.getCompound("Stats"));

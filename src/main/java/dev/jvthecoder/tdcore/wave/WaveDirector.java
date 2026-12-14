@@ -89,10 +89,19 @@ public final class WaveDirector extends SavedData {
     private WaveDefinition.Reward reward = WaveDefinition.Reward.NONE;
     private int portalCursor = 0;
     private int hudTicker = 0;
+    private boolean hudDirty = true;
 
     public static WaveDirector get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(
                 new SavedData.Factory<>(WaveDirector::new, WaveDirector::load), NAME);
+    }
+
+    @Override
+    public void setDirty(boolean dirty) {
+        super.setDirty(dirty);
+        if (dirty) {
+            hudDirty = true;
+        }
     }
 
     // ---- Core and portals ---------------------------------------------------------------------
@@ -313,8 +322,9 @@ public final class WaveDirector extends SavedData {
         if (restoreCore) {
             restoreCoreBlock(level);
         }
-        if (++hudTicker >= HUD_SYNC_TICKS) {
+        if (hudDirty || ++hudTicker >= HUD_SYNC_TICKS) {
             hudTicker = 0;
+            hudDirty = false;
             PacketDistributor.sendToPlayersInDimension(level, hudPayload(level));
         }
         if (state == WaveState.DEFEAT || (TdConfig.PAUSE_WHEN_EMPTY.get() && server.getPlayerCount() == 0)) {

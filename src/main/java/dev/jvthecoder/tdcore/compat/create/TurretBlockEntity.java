@@ -350,7 +350,6 @@ public class TurretBlockEntity extends KineticBlockEntity {
         super.write(tag, registries, clientPacket);
         tag.put("Ammo", ammo.serializeNBT(registries));
         tag.put("Upgrades", upgrades.serializeNBT(registries));
-        tag.putBoolean("Manned", manned);
         if (!clientPacket) {
             tag.put("Stats", stats.save());
             tag.putInt("Cooldown", cooldown);
@@ -364,7 +363,6 @@ public class TurretBlockEntity extends KineticBlockEntity {
         if (tag.contains("Upgrades")) {
             upgrades.deserializeNBT(registries, tag.getCompound("Upgrades"));
         }
-        manned = tag.getBoolean("Manned");
         stats.setAllBase(BASE_STATS);
         rebuildUpgrades();
         if (!clientPacket) {

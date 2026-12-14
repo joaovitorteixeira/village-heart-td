@@ -10,7 +10,7 @@ import org.jetbrains.annotations.Nullable;
  * Payload registration. The client handler only stores data here, in common code with no client
  * classes, so a dedicated server never loads anything client-only.
  */
-@EventBusSubscriber(modid = TdCore.MOD_ID)
+@EventBusSubscriber(modid = TdCore.MOD_ID, bus = EventBusSubscriber.Bus.MOD)
 public final class TdNetwork {
     private static final String VERSION = "2";
 
