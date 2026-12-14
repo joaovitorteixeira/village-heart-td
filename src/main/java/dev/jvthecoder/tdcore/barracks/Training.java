@@ -1,6 +1,7 @@
 package dev.jvthecoder.tdcore.barracks;
 
 import dev.jvthecoder.tdcore.api.TrainingRequirement;
+import dev.jvthecoder.tdcore.registry.TdRegistries;
 import dev.jvthecoder.tdcore.unit.ItemMatcher;
 import dev.jvthecoder.tdcore.unit.UnitClass;
 import dev.jvthecoder.tdcore.unit.UnitClasses;
@@ -144,6 +145,7 @@ public final class Training {
         Training current = unit.getTraining();
         boolean switching = target != null && (current == null || !current.unitClass().equals(target.id()));
         BlockPos barracks = current != null ? current.barracks() : null;
+        UnitClass.Training spec = target != null ? target.training().orElse(null) : null;
         if (switching) {
             if (barracks == null) {
                 barracks = BarracksBlock.findNear(level, unit.blockPosition());
@@ -152,6 +154,16 @@ public final class Training {
             if (problem != null) {
                 unit.setItemSlot(slot, previous);
                 return fail(player, problem);
+            }
+            // Coin check before accepting the item so a broke player keeps their item.
+            if (spec != null && spec.coins() > 0 && !player.getAbilities().instabuild) {
+                int held = player.getInventory().countItem(TdRegistries.COIN.get());
+                if (held < spec.coins()) {
+                    unit.setItemSlot(slot, previous);
+                    player.displayClientMessage(Component.translatable("message.tdcore.training_need_coins", spec.coins(),
+                            Component.translatable(target.translationKey())).withStyle(ChatFormatting.RED), false);
+                    return false;
+                }
             }
         }
         unit.setItemSlot(slot, previous);
@@ -172,13 +184,23 @@ public final class Training {
                     Component.translatable(target.translationKey()), stack.getHoverName()).withStyle(ChatFormatting.GREEN), false);
             return true;
         }
-        UnitClass.Training spec = target.training().orElseThrow();
-        unit.startTraining(new Training(target.id(), barracks, spec.ticks(), spec.ticks()));
+        // Consume coins after the item is accepted.
+        if (spec != null && spec.coins() > 0 && !player.getAbilities().instabuild) {
+            int remaining = spec.coins();
+            for (int i = 0; i < player.getInventory().getContainerSize() && remaining > 0; i++) {
+                ItemStack invSlot = player.getInventory().getItem(i);
+                if (invSlot.is(TdRegistries.COIN.get())) {
+                    int take = Math.min(remaining, invSlot.getCount());
+                    invSlot.shrink(take);
+                    remaining -= take;
+                }
+            }
+        }
+        unit.startTraining(new Training(target.id(), barracks, spec != null ? spec.ticks() : 600, spec != null ? spec.ticks() : 600));
         MutableComponent msg = Component.translatable(current == null ? "message.tdcore.training_started" : "message.tdcore.training_switched",
-                Component.translatable(target.translationKey()), spec.ticks() / 20).withStyle(ChatFormatting.GREEN);
-        if (spec.coins() > 0) {
-            // TODO milestone 4: charge the coins.
-            msg.append(" ").append(Component.translatable("message.tdcore.training_coins_later", spec.coins()).withStyle(ChatFormatting.GRAY));
+                Component.translatable(target.translationKey()), (spec != null ? spec.ticks() : 600) / 20).withStyle(ChatFormatting.GREEN);
+        if (spec != null && spec.coins() > 0 && !player.getAbilities().instabuild) {
+            msg.append(" ").append(Component.translatable("message.tdcore.training_coins_paid", spec.coins()).withStyle(ChatFormatting.GOLD));
         }
         player.displayClientMessage(msg, false);
         return true;

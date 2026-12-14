@@ -472,7 +472,6 @@ public final class WaveDirector extends SavedData {
         setDirty();
         MutableComponent msg = Component.translatable("message.tdcore.round_cleared", cleared).withStyle(ChatFormatting.GREEN);
         if (reward.coins() > 0) {
-            // Coins become real items in milestone 4; until then the amount is only announced.
             msg.append(" ").append(Component.translatable("message.tdcore.round_coins", reward.coins()).withStyle(ChatFormatting.GOLD));
         }
         broadcast(server, msg);
@@ -480,6 +479,12 @@ public final class WaveDirector extends SavedData {
     }
 
     private void giveReward(ServerLevel level, ServerPlayer player) {
+        if (reward.coins() > 0) {
+            ItemStack coins = new ItemStack(TdRegistries.COIN.get(), reward.coins());
+            if (!player.addItem(coins)) {
+                player.drop(coins, false);
+            }
+        }
         reward.lootTable().ifPresent(id -> {
             LootTable table = level.getServer().reloadableRegistries().getLootTable(ResourceKey.create(Registries.LOOT_TABLE, id));
             LootParams params = new LootParams.Builder(level)

@@ -59,6 +59,7 @@ public record HealingPotionAttack(int strongFromLevel, int lingeringFromLevel, d
         potion.shoot(dx, dy + horizontal * 0.12, dz, 0.75F, 1.0F);
         unit.playSound(SoundEvents.WITCH_THROW, 1.0F, 0.8F + unit.getRandom().nextFloat() * 0.4F);
         unit.level().addFreshEntity(potion);
+        unit.gainXp(unit.getUnitLevel() >= strongFromLevel ? 16 : 8);
         return true;
     }
 }

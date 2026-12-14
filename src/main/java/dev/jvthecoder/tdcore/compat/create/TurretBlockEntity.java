@@ -30,6 +30,7 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -59,6 +60,31 @@ public class TurretBlockEntity extends KineticBlockEntity {
     private static final int MAX_INTERVAL = 100;
     private static final TagKey<Item> NUGGETS = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c", "nuggets"));
 
+    // Upgrade modifier ids
+    private static final ResourceLocation MOD_AIM    = ResourceLocation.fromNamespaceAndPath("tdcore", "upgrade_aim");
+    private static final ResourceLocation MOD_SPREAD = ResourceLocation.fromNamespaceAndPath("tdcore", "upgrade_spread");
+    private static final ResourceLocation MOD_RATE   = ResourceLocation.fromNamespaceAndPath("tdcore", "upgrade_rate");
+    private static final ResourceLocation MOD_RANGE  = ResourceLocation.fromNamespaceAndPath("tdcore", "upgrade_range");
+    private static final ResourceLocation MOD_DAMAGE = ResourceLocation.fromNamespaceAndPath("tdcore", "upgrade_damage");
+
+    /**
+     * Each Create item that can be right-clicked into the Turret, the modifier it applies, and a
+     * description shown in the status message.
+     */
+    public record UpgradeEntry(String itemId, List<StatModifier> modifiers, String descKey) {}
+
+    public static final List<UpgradeEntry> UPGRADES = List.of(
+            new UpgradeEntry("create:precision_mechanism", List.of(
+                    new StatModifier(MOD_AIM,    StatType.AIM_PREDICTION, StatModifier.Operation.FLAT, 0.4),
+                    new StatModifier(MOD_SPREAD, StatType.SPREAD,         StatModifier.Operation.FLAT, -0.4)), "message.tdcore.turret_upgrade_aim"),
+            new UpgradeEntry("create:electron_tube",       List.of(
+                    new StatModifier(MOD_RATE,   StatType.FIRE_RATE,      StatModifier.Operation.FLAT, 0.5)), "message.tdcore.turret_upgrade_rate"),
+            new UpgradeEntry("create:polished_rose_quartz", List.of(
+                    new StatModifier(MOD_RANGE,  StatType.RANGE,          StatModifier.Operation.FLAT, 8.0)), "message.tdcore.turret_upgrade_range"),
+            new UpgradeEntry("create:brass_ingot",         List.of(
+                    new StatModifier(MOD_DAMAGE, StatType.DAMAGE,         StatModifier.Operation.FLAT, 3.0)), "message.tdcore.turret_upgrade_damage")
+    );
+
     private final StatSheet stats = new StatSheet();
     private final ItemStackHandler ammo = new ItemStackHandler(9) {
         @Override
@@ -69,6 +95,17 @@ public class TurretBlockEntity extends KineticBlockEntity {
         @Override
         protected void onContentsChanged(int slot) {
             setChanged();
+        }
+    };
+    private final ItemStackHandler upgrades = new ItemStackHandler(UPGRADES.size()) {
+        @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            return isUpgrade(stack) != null;
+        }
+
+        @Override
+        protected void onContentsChanged(int slot) {
+            rebuildUpgrades();
         }
     };
     private int cooldown = 0;
@@ -97,6 +134,91 @@ public class TurretBlockEntity extends KineticBlockEntity {
             total += ammo.getStackInSlot(i).getCount();
         }
         return total;
+    }
+
+    public ItemStackHandler getUpgrades() {
+        return upgrades;
+    }
+
+    /** The UpgradeEntry matching this stack, or null if it's not an upgrade item. */
+    @Nullable
+    public static UpgradeEntry isUpgrade(ItemStack stack) {
+        if (stack.isEmpty()) {
+            return null;
+        }
+        String id = stack.getItemHolder().unwrapKey().map(k -> k.location().toString()).orElse("");
+        for (UpgradeEntry e : UPGRADES) {
+            if (e.itemId().equals(id)) {
+                return e;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Tries to insert {@code stack} into the first free upgrade slot that accepts it.
+     * Returns true if the item was installed (slot opened, modifiers applied).
+     */
+    public boolean installUpgrade(ItemStack stack) {
+        UpgradeEntry entry = isUpgrade(stack);
+        if (entry == null) {
+            return false;
+        }
+        // Only one copy of each upgrade at a time: reject if already installed.
+        for (int i = 0; i < upgrades.getSlots(); i++) {
+            if (upgrades.getStackInSlot(i).is(stack.getItem())) {
+                return false;
+            }
+        }
+        for (int i = 0; i < upgrades.getSlots(); i++) {
+            ItemStack rest = upgrades.insertItem(i, stack.copyWithCount(1), false);
+            if (rest.isEmpty()) {
+                return true; // onContentsChanged fires rebuildUpgrades
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Removes and returns the first installed upgrade item (or empty if none), called on sneak+right-click.
+     */
+    public ItemStack removeFirstUpgrade() {
+        for (int i = 0; i < upgrades.getSlots(); i++) {
+            ItemStack held = upgrades.getStackInSlot(i);
+            if (!held.isEmpty()) {
+                upgrades.setStackInSlot(i, ItemStack.EMPTY);
+                return held; // onContentsChanged fires rebuildUpgrades
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
+    /** Names of installed upgrades, for display in the status message. */
+    public List<String> installedUpgradeKeys() {
+        List<String> keys = new java.util.ArrayList<>();
+        for (int i = 0; i < upgrades.getSlots(); i++) {
+            ItemStack held = upgrades.getStackInSlot(i);
+            if (!held.isEmpty()) {
+                UpgradeEntry e = isUpgrade(held);
+                if (e != null) keys.add(e.descKey());
+            }
+        }
+        return keys;
+    }
+
+    private void rebuildUpgrades() {
+        stats.removeModifier(MOD_AIM);
+        stats.removeModifier(MOD_SPREAD);
+        stats.removeModifier(MOD_RATE);
+        stats.removeModifier(MOD_RANGE);
+        stats.removeModifier(MOD_DAMAGE);
+        for (int i = 0; i < upgrades.getSlots(); i++) {
+            UpgradeEntry e = isUpgrade(upgrades.getStackInSlot(i));
+            if (e != null) {
+                e.modifiers().forEach(stats::addModifier);
+            }
+        }
+        setChanged();
     }
 
     @Override
@@ -216,6 +338,7 @@ public class TurretBlockEntity extends KineticBlockEntity {
         super.write(tag, registries, clientPacket);
         if (!clientPacket) {
             tag.put("Ammo", ammo.serializeNBT(registries));
+            tag.put("Upgrades", upgrades.serializeNBT(registries));
             tag.put("Stats", stats.save());
             tag.putInt("Cooldown", cooldown);
         }
@@ -226,6 +349,10 @@ public class TurretBlockEntity extends KineticBlockEntity {
         super.read(tag, registries, clientPacket);
         if (!clientPacket) {
             ammo.deserializeNBT(registries, tag.getCompound("Ammo"));
+            if (tag.contains("Upgrades")) {
+                upgrades.deserializeNBT(registries, tag.getCompound("Upgrades"));
+                rebuildUpgrades(); // re-apply modifiers after load
+            }
             if (tag.contains("Stats")) {
                 stats.load(tag.getCompound("Stats"));
                 stats.setAllBase(BASE_STATS); // base values come from code; saves keep only the upgrades

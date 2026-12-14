@@ -100,6 +100,9 @@ public final class TdRegistries {
     public static final DeferredItem<CommandBatonItem> COMMAND_BATON = ITEMS.register("command_baton",
             () -> new CommandBatonItem(new Item.Properties().stacksTo(1)));
 
+    /** Currency earned by clearing waves and spent on unit training. */
+    public static final DeferredItem<Item> COIN = ITEMS.registerSimpleItem("coin", new Item.Properties().stacksTo(64));
+
     public static final DeferredItem<dev.jvthecoder.tdcore.guide.GuideBookItem> GUIDE_BOOK = ITEMS.register("guide_book",
             () -> new dev.jvthecoder.tdcore.guide.GuideBookItem(new Item.Properties().stacksTo(1)));
 
@@ -130,6 +133,7 @@ public final class TdRegistries {
                         output.accept(UNIT_SPAWN_EGG.get());
                         output.accept(BARRACKS_ITEM.get());
                         output.accept(COMMAND_BATON.get());
+                        output.accept(COIN.get());
                     })
                     .build());
 

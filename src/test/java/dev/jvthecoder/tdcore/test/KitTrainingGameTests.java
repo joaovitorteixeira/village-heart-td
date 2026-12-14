@@ -48,6 +48,7 @@ public final class KitTrainingGameTests {
         barracks(helper, 1);
         UnitEntity recruit = helper.spawn(TdRegistries.UNIT.get(), UNIT_POS);
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.getInventory().setItem(1, new ItemStack(TdRegistries.COIN.get(), 20)); // Soldier costs 20 coins
 
         // Diamond sword requires level 5 — rejected for a Recruit.
         click(player, recruit, new ItemStack(Items.DIAMOND_SWORD));

@@ -56,7 +56,7 @@ Stats come from the unit's class and grow every level. Each class page lists its
 - Units earn **10 XP per kill**.
 - Next level needs **20 + 10 × current level** XP (30 XP for level 2, 120 XP for level 10).
 - Max level is **10**. Each level adds the class's per-level stats.
-- Support units (Cleric) don't kill, so they don't level yet (*coming later*).
+- Support units (Cleric) level by healing: each throw earns XP based on potion strength.
 
 ## Resources
 

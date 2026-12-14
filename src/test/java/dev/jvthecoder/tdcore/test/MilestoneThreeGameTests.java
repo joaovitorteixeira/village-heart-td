@@ -153,6 +153,7 @@ public final class MilestoneThreeGameTests {
         UnitEntity second = helper.spawn(TdRegistries.UNIT.get(), new BlockPos(7, 1, 14));
         helper.assertTrue(recruit.isRecruit(), "A new unit should be a Recruit");
         Player player = helper.makeMockPlayer(GameType.CREATIVE);
+        player.getInventory().setItem(1, new ItemStack(TdRegistries.COIN.get(), 30)); // Archer costs 30 coins
 
         helper.assertTrue(Training.giveItem(helper.getLevel(), player, recruit, new ItemStack(Items.BOW)), "Training did not start");
         helper.assertFalse(Training.giveItem(helper.getLevel(), player, second, new ItemStack(Items.BOW)),
