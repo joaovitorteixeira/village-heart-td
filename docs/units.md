@@ -67,7 +67,7 @@ refills. Only one resource per class:
 | --- | --- | --- |
 | Arrows | Archer | Slow regen, plus arrows in containers within 3 blocks of its post |
 | Healing potions | Cleric | Very slow regen, plus Healing potions in containers within 3 blocks of its post |
-| Mana | Apprentice Mage | Mana regen every second |
+| Mana | Apprentice Mage | Mana regen every second, plus Source Jars within 3 blocks of post (Ars Nouveau) |
 | Charge | Engineer | Spinning Turrets near its post |
 
 "Containers" means chests, barrels or anything else hoppers can pull from. Keep them stocked: it's the easiest way

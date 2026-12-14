@@ -20,15 +20,15 @@ them along the path and keep the Heart alive as long as you can.
 
 ## Classes
 
-| Class | Role | Trained with | Needs |
-| --- | --- | --- | --- |
-| [Recruit](classes/recruit.md) | Untrained, fights weakly | (every new unit) | |
-| [Militia](classes/militia.md) | Melee guard | Iron Sword | |
-| [Shieldbearer](classes/shieldbearer.md) | Tank: blocks and taunts | Shield | |
-| [Archer](classes/archer.md) | Ranged damage | Bow | |
-| [Cleric](classes/cleric.md) | Healer | Brewing Stand | |
-| [Apprentice Mage](classes/apprentice-mage.md) | Magic damage | Novice Spell Book | Ars Nouveau |
-| [Engineer](classes/engineer.md) | Mans Turrets | Wrench | Create |
+| Class | Role | Kit | Coins | Mod |
+| --- | --- | --- | --- | --- |
+| [Recruit](classes/recruit.md) | Untrained, fights weakly | (every new unit) | — | |
+| [Soldier](classes/soldier.md) | Melee guard | Sword | 20 | |
+| [Soldier (shielded)](classes/soldier.md) | Tank: blocks and taunts | Sword + Shield | 20 | |
+| [Archer](classes/archer.md) | Ranged damage | Bow or Crossbow | 30 | |
+| [Cleric](classes/cleric.md) | Healer | Brewing Stand | 40 | |
+| [Apprentice Mage](classes/apprentice-mage.md) | Magic damage | Ars Nouveau Spell Book | 120 | Ars Nouveau |
+| [Engineer](classes/engineer.md) | Mans Turrets | Create Wrench | 40 | Create |
 
 See the [class overview](classes/README.md) to compare them.
 

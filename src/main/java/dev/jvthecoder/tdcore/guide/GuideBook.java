@@ -19,21 +19,38 @@ import java.util.List;
  */
 @EventBusSubscriber(modid = TdCore.MOD_ID)
 public final class GuideBook {
-    /** A page: its lang id and the item drawn as its icon. */
-    public record Page(String id, String icon) {
+    /** A page: its lang id and the item drawn as its icon, or a section header with no body. */
+    public record Page(String id, String icon, boolean isSection) {
+        public Page(String id, String icon) {
+            this(id, icon, false);
+        }
+
+        /** Section header: shown as a category label in the TOC, not a navigable chapter. */
+        public Page(String id) {
+            this(id, null, true);
+        }
     }
 
     public static final List<Page> PAGES = List.of(
             new Page("welcome", "tdcore:core"),
+            // Getting Started
+            new Page("setup"),
             new Page("heart", "tdcore:core"),
             new Page("portal", "tdcore:spawn_portal"),
             new Page("path", "tdcore:path_lens"),
             new Page("barracks", "tdcore:barracks_board"),
+            // Units
+            new Page("units_section"),
             new Page("training", "minecraft:bow"),
             new Page("posts", "tdcore:command_baton"),
             new Page("sheet", "minecraft:name_tag"),
             new Page("armor", "minecraft:iron_chestplate"),
-            new Page("rounds", "minecraft:clock"));
+            // Economy & Mods
+            new Page("economy_mods"),
+            new Page("rounds", "minecraft:clock"),
+            new Page("coins", "tdcore:coin"),
+            new Page("mage_jars", "ars_nouveau:novice_spell_book"),
+            new Page("turret_upgrades", "create:precision_mechanism"));
 
     private static final String RECEIVED = TdCore.MOD_ID + ":guide_received";
 

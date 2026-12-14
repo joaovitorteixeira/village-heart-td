@@ -16,20 +16,22 @@ Training works by **handing a Recruit its gear**. Hold an item and right-click t
 into its hands (you see it holding it), and it keeps that exact item, enchantments included, for the rest of its
 life. When the Recruit holds a full **kit**, it starts training as that class.
 
-| Class | Kit | Time |
-| --- | --- | --- |
-| [Militia](classes/militia.md) | Any sword | 30 s |
-| [Shieldbearer](classes/shieldbearer.md) | Any sword + a shield | 40 s |
-| [Archer](classes/archer.md) | A bow | 40 s |
-| [Cleric](classes/cleric.md) | A brewing stand | 50 s |
-| [Apprentice Mage](classes/apprentice-mage.md) | Any Ars Nouveau spell book | 2 min |
-| [Engineer](classes/engineer.md) | A Create wrench | 40 s |
+| Class | Kit | Coins | Time |
+| --- | --- | --- | --- |
+| [Soldier](classes/soldier.md) | Any sword | 20 | 30 s |
+| [Soldier (shielded)](classes/soldier.md) | Any sword + a shield | 20 | 30 s |
+| [Archer](classes/archer.md) | A bow or crossbow | 30 | 40 s |
+| [Cleric](classes/cleric.md) | A brewing stand | 40 | 50 s |
+| [Apprentice Mage](classes/apprentice-mage.md) | Any Ars Nouveau spell book | 120 | 2 min |
+| [Engineer](classes/engineer.md) | A Create wrench | 40 | 40 s |
 
-- **Shieldbearer:** give a sword (it starts training as Militia), then a shield: the training switches to
-  Shieldbearer. Shield first works too: the Recruit holds it and waits for a sword.
+Coins come from clearing waves; see [Waves](waves.md#rewards). Creative mode skips the coin requirement.
+
+- **Soldier (shielded):** give a sword (it starts training as Soldier), then a shield: the training switches to
+  the shielded variant. Shield first works too: the Recruit holds it and waits for a sword.
 - **Better gear, better unit:** a Sharpness sword hits harder, a Power bow shoots harder, and a Mage casts the spell
   selected in its book (see [Apprentice Mage](classes/apprentice-mage.md)).
-- **Swapping:** give a trained unit a new item of its own kit (a better sword for a Militia) and it swaps, giving you
+- **Swapping:** give a trained unit a new item of its own kit (a better sword for a Soldier) and it swaps, giving you
   the old one back. A trained unit can't change class.
 - **Death:** a unit drops the items you gave it when it dies.
 
@@ -42,8 +44,6 @@ The Recruit walks to the board, and the timer only runs while it's **within 3 bl
 becomes its new class at level 1 with a full resource pool, and guards the spot where it finished.
 
 Right-click a training Recruit with an empty hand to see its progress.
-
-Each class will also cost coins when coins exist (*coming later*); for now the price is only announced.
 
 ## Tips
 

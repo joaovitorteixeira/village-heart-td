@@ -30,6 +30,8 @@ public final class GuideScreen extends Screen {
     private static final int GUTTER = 10;
     private static final int LINE = 10;
     private static final int ROW = 17;
+    private static final int ROW_CHAPTER = 11;
+    private static final int ROW_SECTION = 8;
 
     /** -1 is the contents; otherwise an index into {@link #chapters()}. */
     private int chapter = -1;
@@ -42,7 +44,8 @@ public final class GuideScreen extends Screen {
     }
 
     private static List<GuideBook.Page> chapters() {
-        return GuideBook.PAGES.subList(1, GuideBook.PAGES.size());
+        return GuideBook.PAGES.subList(1, GuideBook.PAGES.size())
+                .stream().filter(p -> !p.isSection()).toList();
     }
 
     @Override
@@ -150,11 +153,17 @@ public final class GuideScreen extends Screen {
 
     private int contentsRowAt(double mx, double my) {
         int x = rightPageX();
-        int y = top() + PAD + 22;
-        for (int i = 0; i < chapters().size(); i++) {
-            int ry = y + i * ROW;
-            if (mx >= x - 2 && mx < x + pageWidth() && my >= ry - 2 && my < ry + ROW - 2) {
-                return i;
+        int y = top() + PAD + 4 + 18;
+        int chapterIdx = 0;
+        for (GuideBook.Page page : GuideBook.PAGES.subList(1, GuideBook.PAGES.size())) {
+            if (page.isSection()) {
+                y += ROW_SECTION;
+            } else {
+                if (mx >= x - 2 && mx < x + pageWidth() && my >= y - 2 && my < y + ROW_CHAPTER - 2) {
+                    return chapterIdx;
+                }
+                chapterIdx++;
+                y += ROW_CHAPTER;
             }
         }
         return -1;
@@ -282,16 +291,24 @@ public final class GuideScreen extends Screen {
         g.fill(x, y + 11, x + pageWidth(), y + 12, 0xFF7B3FE4);
         int hovered = contentsRowAt(mouseX, mouseY);
         y += 18;
-        for (int i = 0; i < chapters().size(); i++) {
-            GuideBook.Page page = chapters().get(i);
-            int ry = y + i * ROW;
-            if (i == hovered) {
-                g.fill(x - 2, ry - 2, x + pageWidth(), ry + ROW - 3, 0xFF2A1650);
-                g.renderOutline(x - 2, ry - 2, pageWidth() + 2, ROW - 1, 0xFF7B3FE4);
+        int chapterIdx = 0;
+        for (GuideBook.Page page : GuideBook.PAGES.subList(1, GuideBook.PAGES.size())) {
+            if (page.isSection()) {
+                g.drawString(font, Component.translatable("book.tdcore.guide." + page.id() + ".title"),
+                        x, y, GOLD, false);
+                g.fill(x, y + 7, x + pageWidth(), y + 8, 0x996B4A1A);
+                y += ROW_SECTION;
+            } else {
+                if (chapterIdx == hovered) {
+                    g.fill(x - 2, y - 2, x + pageWidth(), y + ROW_CHAPTER - 2, 0xFF2A1650);
+                    g.renderOutline(x - 2, y - 2, pageWidth() + 2, ROW_CHAPTER - 1, 0xFF7B3FE4);
+                }
+                bigItem(g, page.icon(), x, y - 1, 0.6F);
+                g.drawString(font, Component.translatable("book.tdcore.guide." + page.id() + ".title"),
+                        x + 12, y + 1, chapterIdx == hovered ? SPARK : TEXT, false);
+                chapterIdx++;
+                y += ROW_CHAPTER;
             }
-            bigItem(g, page.icon(), x, ry - 1, 0.75F);
-            g.drawString(font, Component.translatable("book.tdcore.guide." + page.id() + ".title"), x + 16, ry + 2,
-                    i == hovered ? SPARK : TEXT, false);
         }
     }
 

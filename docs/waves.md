@@ -50,7 +50,7 @@ At most **60** wave monsters are alive at once. The rest wait and come out as ot
 
 ## Rounds
 
-| Round | Monsters (before scaling) | Modifiers | Coins* |
+| Round | Monsters (before scaling) | Modifiers | Coins |
 | --- | --- | --- | --- |
 | 1 | 4 Zombies | 0 | 10 |
 | 2 | 5 Zombies, 2 Skeletons, 2 Runners | 0 | 15 |
@@ -64,8 +64,6 @@ At most **60** wave monsters are alive at once. The rest wait and come out as ot
 | 10 | **Elite:** 1 Ravager, 3 Vindicators, 4 Pillagers, 8 Zombies, 1 Captain, 2 Demolishers, 2 Snipers, 1 Warp Mage | 2 | 100 |
 | 11–20 | Husks, Strays, Cave Spiders, Vindicators, Witches, Brutes, a Warp Mage, Demolishers, a Captain | 2 | 70 |
 | 21+ | Zombies, Skeletons, Vindicators, an Evoker, a Ravager, Brutes, Warp Mages, a Hexer, a Shaman, a Captain | 3 | 120 |
-
-\*Coins are announced but don't exist yet (*coming later*).
 
 Runners, Diggers, Brutes and the rest are [enemy roles](enemies.md): monsters with special gear and a job. On top
 of the ones listed, any monster from round 3 on may be promoted to a random role.
@@ -90,5 +88,6 @@ Modifiers change the whole wave. [Enemy roles](enemies.md) change single monster
 
 ## Rewards
 
-Every player in the Heart's dimension gets a loot roll when a round is cleared. The loot gets better at round 6, 11
-and 21 (tiers 1–4).
+Every player in the Heart's dimension gets a loot roll and a **coin drop** when a round is cleared. The coin amount
+is shown in the Rounds table above. Coins go straight into inventory and are used to train units. The loot gets
+better at round 6, 11 and 21 (tiers 1–4).
