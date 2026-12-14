@@ -17,6 +17,17 @@ Mans a **Turret**, a Create machine that fires nuggets at monsters. On its own, 
 
 **Looks like:** a toolsmith holding a wrench.
 
+## Turret upgrades from level
+
+The Engineer's level passively improves the Turret it mans. Each level adds to two hidden stats the Turret reads:
+
+| Effect | Per level | At level 10 |
+| --- | --- | --- |
+| **Spread reduction** | −0.07 | −0.63 (from 1.0 base → 0.37) |
+| **Aim prediction** | +0.04 | +0.36 (from 50% base → 86%) |
+
+A high-level Engineer makes the Turret noticeably tighter and smarter at leading moving targets.
+
 ## The Turret
 
 - A Create kinetic block. Power it with a **shaft from below**. It draws **4 stress units per RPM**.
@@ -26,22 +37,20 @@ Mans a **Turret**, a Create machine that fires nuggets at monsters. On its own, 
 - A posted Engineer **stays at its Turret**: it doesn't walk off to fight monsters, even ones in its guard area.
 - Targets the nearest monster within its range that it can see.
 - **Each shot is a real projectile**: you see the nugget fly with a trail of sparks. It takes time to arrive, so a
-  monster that turns or speeds up can dodge it. The Turret aims a little ahead of moving targets, but not perfectly.
+  monster that turns or speeds up can dodge it.
 - Each shot uses 1 nugget and 1 of the Engineer's **charge**. Kills give the Engineer XP.
 - Right-click it with an empty hand to see its stats.
 
-### Turret stats
+### Turret base stats
 
 | Stat | Base | Meaning |
 | --- | --- | --- |
 | Damage | 4 | Damage per hit |
 | Range | 16 | Blocks |
 | Shot speed | 20 blocks/s | Faster shots dodge less |
-| Fire rate | 1 shot/s at 32 RPM | Scales with speed (64 RPM = 2/s, 16 RPM = 0.5/s), at most 5/s, +10% per Engineer Work Speed |
-| Spread | 1 | Random scatter of each shot |
-| Aim prediction | 50% | How far ahead of a moving target it aims |
-
-*Coming later:* Turret upgrades that raise these stats.
+| Fire rate | 1 shot/s at 32 RPM | Scales with speed (+10% per Engineer Work Speed) |
+| Spread | 1 | Random scatter, reduced by Engineer level |
+| Aim prediction | 50% | How far ahead of a moving target it aims, improved by Engineer level |
 
 ## Charge
 
@@ -55,3 +64,4 @@ Mans a **Turret**, a Create machine that fires nuggets at monsters. On its own, 
 - Post the Engineer right next to the Turret with the Sceptre.
 - Feed nuggets with a hopper from a chest, or straight from a Create crushing line.
 - An overstressed network stops the Turret.
+- Leveling the Engineer is especially worth it for long fights: at level 10 the Turret almost always hits moving targets.

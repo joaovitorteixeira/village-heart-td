@@ -52,15 +52,22 @@ public final class Training {
         return ticksLeft;
     }
 
+    public int percent() {
+        return (int) Math.round(100.0 * (totalTicks - Math.max(0, ticksLeft)) / totalTicks);
+    }
+
+    public int secondsLeft() {
+        return Math.max(0, ticksLeft) / 20;
+    }
+
     /** One tick at the Barracks. Returns true when training is done. */
     public boolean tick() {
         return --ticksLeft <= 0;
     }
 
     public MutableComponent status() {
-        int percent = (int) Math.round(100.0 * (totalTicks - Math.max(0, ticksLeft)) / totalTicks);
         return Component.translatable("message.tdcore.training_status",
-                Component.translatable("unit." + unitClass.getNamespace() + "." + unitClass.getPath()), percent, Math.max(0, ticksLeft) / 20);
+                Component.translatable("unit." + unitClass.getNamespace() + "." + unitClass.getPath()), percent(), secondsLeft());
     }
 
     public CompoundTag save() {
@@ -103,20 +110,37 @@ public final class Training {
             return false;
         }
         if (!unit.isRecruit() && !unit.isTraining()) {
-            UnitClass.Training kit = unit.getUnitClass().training().orElse(null);
+            UnitClass uc = unit.getUnitClass();
+            UnitClass.Training kit = uc.training().orElse(null);
             ItemMatcher own = kit == null ? null : kit.items().get(slot);
-            if (own == null || !own.test(stack)) {
+            boolean isKitItem = own != null && own.test(stack);
+            boolean isEquipBonusItem = uc.equipmentBonuses().getOrDefault(slot, List.of())
+                    .stream().anyMatch(b -> b.item().test(stack));
+            if (!isKitItem && !isEquipBonusItem) {
                 return fail(player, Component.translatable("message.tdcore.training_not_recruit"));
+            }
+            if (isKitItem) {
+                int minLevel = uc.minLevelFor(slot, stack);
+                if (minLevel > unit.getUnitLevel()) {
+                    return fail(player, Component.translatable("message.tdcore.unit_level_too_low", minLevel));
+                }
             }
             hand(player, unit, slot, stack);
             player.displayClientMessage(Component.translatable("message.tdcore.unit_takes_item",
-                    Component.translatable(unit.getUnitClass().translationKey()), stack.getHoverName()).withStyle(ChatFormatting.GREEN), false);
+                    Component.translatable(uc.translationKey()), stack.getHoverName()).withStyle(ChatFormatting.GREEN), false);
             return true;
         }
 
         ItemStack previous = unit.getItemBySlot(slot).copy();
         unit.setItemSlot(slot, stack.copyWithCount(1));
         UnitClass target = UnitClasses.bestKitMatch(unit);
+        if (target != null) {
+            int minLevel = target.minLevelFor(slot, stack);
+            if (minLevel > 1) {
+                unit.setItemSlot(slot, previous);
+                return fail(player, Component.translatable("message.tdcore.unit_level_too_low", minLevel));
+            }
+        }
         Training current = unit.getTraining();
         boolean switching = target != null && (current == null || !current.unitClass().equals(target.id()));
         BlockPos barracks = current != null ? current.barracks() : null;

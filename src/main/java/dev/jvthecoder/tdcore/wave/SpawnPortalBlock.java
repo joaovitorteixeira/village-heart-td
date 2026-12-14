@@ -47,7 +47,7 @@ public class SpawnPortalBlock extends Block {
             Component problem = WaveDirector.get(level.getServer()).portalPlacementProblem(level, context.getClickedPos());
             if (problem != null) {
                 if (context.getPlayer() != null) {
-                    context.getPlayer().displayClientMessage(problem.copy().withStyle(ChatFormatting.RED), true);
+                    context.getPlayer().sendSystemMessage(problem.copy().withStyle(ChatFormatting.RED));
                 }
                 return null;
             }

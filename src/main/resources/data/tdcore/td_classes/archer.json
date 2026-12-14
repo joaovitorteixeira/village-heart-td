@@ -1,7 +1,14 @@
 {
-  "training": { "items": { "mainhand": "#c:tools/bow" }, "coins": 30, "ticks": 800 },
+  "training": { "items": { "mainhand": ["#c:tools/bow", "minecraft:crossbow"] }, "coins": 30, "ticks": 800 },
   "resource": { "type": "tdcore:arrows", "max": 32, "regen": 0.25 },
-  "attack": { "type": "tdcore:arrow" },
+  "attack": {
+    "type": "tdcore:arrow",
+    "level_arrows": [
+      { "min_level": 1, "item": "minecraft:arrow" },
+      { "min_level": 4, "item": "minecraft:spectral_arrow" },
+      { "min_level": 7, "item": "minecraft:tipped_arrow" }
+    ]
+  },
   "base_stats": {
     "max_health": 18, "armor": 2, "damage": 4, "attack_speed": 0.8,
     "range": 16, "movement_speed": 0.3, "health_regen": 0.2

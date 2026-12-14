@@ -12,11 +12,13 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 
 /**
  * A unit class, loaded from {@code data/<namespace>/td_classes/<name>.json}. The file name is the id.
@@ -32,7 +34,9 @@ import java.util.Optional;
  *   "per_level": { "damage": 0.4 },
  *   "equipment": { "mainhand": "minecraft:bow" },         // shown in the unit's crossed arms (offhand: at its side)
  *   "profession": "minecraft:fletcher",                  // outfit; any villager profession, default none
- *   "promotes_to": [ { "class": "tdcore:marksman", "level": 5 } ]
+ *   "promotes_to": [ { "class": "tdcore:marksman", "level": 5 } ],
+ *   "equipment_bonuses": { "offhand": [ { "item": "#c:tools/shield", "stats": { "block_chance": 0.4 } } ] },
+ *   "item_level_gates": { "mainhand": [ { "item": "minecraft:diamond_sword", "min_level": 5 } ] }
  * }
  * }</pre>
  */
@@ -46,11 +50,18 @@ public record UnitClass(
         Map<StatType, Double> perLevel,
         Map<EquipmentSlot, Item> equipment,
         List<Promotion> promotesTo,
-        ResourceLocation profession) {
+        ResourceLocation profession,
+        Map<EquipmentSlot, List<EquipmentBonus>> equipmentBonuses,
+        Map<EquipmentSlot, List<ItemLevelGate>> itemLevelGates) {
 
     private static final ResourceLocation UNNAMED = TdCore.id("unnamed");
     public static final ResourceLocation NO_PROFESSION = ResourceLocation.withDefaultNamespace("none");
-    private static final Codec<Map<StatType, Double>> STATS = Codec.unboundedMap(StatType.CODEC, Codec.DOUBLE);
+    static final Codec<Map<StatType, Double>> STATS = Codec.unboundedMap(StatType.CODEC, Codec.DOUBLE);
+
+    private static final Codec<Map<EquipmentSlot, List<EquipmentBonus>>> EQUIPMENT_BONUSES_CODEC =
+            Codec.unboundedMap(EquipmentSlot.CODEC, EquipmentBonus.CODEC.listOf());
+    private static final Codec<Map<EquipmentSlot, List<ItemLevelGate>>> ITEM_LEVEL_GATES_CODEC =
+            Codec.unboundedMap(EquipmentSlot.CODEC, ItemLevelGate.CODEC.listOf());
 
     public static final Codec<UnitClass> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.STRING.optionalFieldOf("requires_mod").forGetter(UnitClass::requiresMod),
@@ -62,12 +73,14 @@ public record UnitClass(
             Codec.unboundedMap(EquipmentSlot.CODEC, BuiltInRegistries.ITEM.byNameCodec())
                     .optionalFieldOf("equipment", Map.of()).forGetter(UnitClass::equipment),
             Promotion.CODEC.listOf().optionalFieldOf("promotes_to", List.of()).forGetter(UnitClass::promotesTo),
-            ResourceLocation.CODEC.optionalFieldOf("profession", NO_PROFESSION).forGetter(UnitClass::profession)
-    ).apply(i, (mod, training, resource, attack, base, perLevel, equipment, promotes, profession) ->
-            new UnitClass(UNNAMED, mod, training, resource, attack, base, perLevel, equipment, promotes, profession)));
+            ResourceLocation.CODEC.optionalFieldOf("profession", NO_PROFESSION).forGetter(UnitClass::profession),
+            EQUIPMENT_BONUSES_CODEC.optionalFieldOf("equipment_bonuses", Map.of()).forGetter(UnitClass::equipmentBonuses),
+            ITEM_LEVEL_GATES_CODEC.optionalFieldOf("item_level_gates", Map.of()).forGetter(UnitClass::itemLevelGates)
+    ).apply(i, (mod, training, resource, attack, base, perLevel, equipment, promotes, profession, eqBonuses, levelGates) ->
+            new UnitClass(UNNAMED, mod, training, resource, attack, base, perLevel, equipment, promotes, profession, eqBonuses, levelGates)));
 
     public UnitClass withId(ResourceLocation newId) {
-        return new UnitClass(newId, requiresMod, training, resource, attack, baseStats, perLevel, equipment, promotesTo, profession);
+        return new UnitClass(newId, requiresMod, training, resource, attack, baseStats, perLevel, equipment, promotesTo, profession, equipmentBonuses, itemLevelGates);
     }
 
     /** Every base stat at this level: the class values, the per-level bonus, and what the resource adds. */
@@ -76,6 +89,33 @@ public record UnitClass(
         perLevel.forEach((type, bonus) -> stats.merge(type, bonus * (level - 1), Double::sum));
         resource.ifPresent(spec -> spec.type().addBaseStats(spec, stats));
         return stats;
+    }
+
+    /** Adds any equipment bonuses matching the items currently held by the unit. Modifies {@code stats} in place. */
+    public void applyEquipmentBonuses(Map<StatType, Double> stats, Function<EquipmentSlot, ItemStack> getItem) {
+        equipmentBonuses.forEach((slot, bonusList) -> {
+            ItemStack inSlot = getItem.apply(slot);
+            for (EquipmentBonus bonus : bonusList) {
+                if (bonus.item().test(inSlot)) {
+                    bonus.stats().forEach((type, amount) -> stats.merge(type, amount, Double::sum));
+                }
+            }
+        });
+    }
+
+    /**
+     * The minimum unit level required to hold {@code stack} in {@code slot}, from {@code item_level_gates}.
+     * Returns 1 if no gate restricts this item.
+     */
+    public int minLevelFor(EquipmentSlot slot, ItemStack stack) {
+        List<ItemLevelGate> gates = itemLevelGates.getOrDefault(slot, List.of());
+        int min = 1;
+        for (ItemLevelGate gate : gates) {
+            if (gate.item().test(stack)) {
+                min = Math.max(min, gate.minLevel());
+            }
+        }
+        return min;
     }
 
     public String translationKey() {
@@ -116,5 +156,21 @@ public record UnitClass(
                 ResourceLocation.CODEC.fieldOf("class").forGetter(Promotion::unitClass),
                 Codec.intRange(1, 100).fieldOf("level").forGetter(Promotion::level)
         ).apply(i, Promotion::new));
+    }
+
+    /** Extra stats granted when a matching item is held in a specific slot (e.g. a shield granting block_chance). */
+    public record EquipmentBonus(ItemMatcher item, Map<StatType, Double> stats) {
+        public static final Codec<EquipmentBonus> CODEC = RecordCodecBuilder.create(i -> i.group(
+                ItemMatcher.CODEC.fieldOf("item").forGetter(EquipmentBonus::item),
+                UnitClass.STATS.fieldOf("stats").forGetter(EquipmentBonus::stats)
+        ).apply(i, EquipmentBonus::new));
+    }
+
+    /** Minimum unit level required to hold a matching item in a specific slot. */
+    public record ItemLevelGate(ItemMatcher item, int minLevel) {
+        public static final Codec<ItemLevelGate> CODEC = RecordCodecBuilder.create(i -> i.group(
+                ItemMatcher.CODEC.fieldOf("item").forGetter(ItemLevelGate::item),
+                Codec.intRange(1, 100).fieldOf("min_level").forGetter(ItemLevelGate::minLevel)
+        ).apply(i, ItemLevelGate::new));
     }
 }

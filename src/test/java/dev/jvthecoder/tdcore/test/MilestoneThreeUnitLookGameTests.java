@@ -44,9 +44,10 @@ public final class MilestoneThreeUnitLookGameTests {
         helper.assertTrue(archer.getUnitLevel() == 5, "Archer level " + archer.getUnitLevel());
         helper.assertTrue(archer.getVillagerData().getLevel() == 3, "Level 5 should show the gold badge, got " + archer.getVillagerData().getLevel());
 
-        UnitEntity guard = TestArenas.spawnUnit(helper, TdCore.id("shieldbearer"), UNIT_POS.offset(-2, 0, 0));
-        helper.assertTrue(guard.getVillagerData().getProfession() == VillagerProfession.ARMORER, "Shieldbearer outfit");
-        helper.assertTrue(guard.getMainHandItem().is(Items.IRON_SWORD) && guard.getOffhandItem().is(Items.SHIELD), "Shieldbearer needs sword and shield");
+        UnitEntity guard = TestArenas.spawnUnit(helper, UnitClasses.SOLDIER_ID, UNIT_POS.offset(-2, 0, 0));
+        guard.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new net.minecraft.world.item.ItemStack(Items.SHIELD));
+        helper.assertTrue(guard.getVillagerData().getProfession() == VillagerProfession.WEAPONSMITH, "Soldier outfit");
+        helper.assertTrue(guard.getMainHandItem().is(Items.IRON_SWORD) && guard.getOffhandItem().is(Items.SHIELD), "Soldier needs sword and shield");
 
         if (ModList.get().isLoaded(Compat.ARS_NOUVEAU)) {
             UnitEntity mage = TestArenas.spawnUnit(helper, TdCore.id("apprentice_mage"), UNIT_POS.offset(0, 0, 2));
@@ -60,7 +61,8 @@ public final class MilestoneThreeUnitLookGameTests {
     @GameTest(template = TestArenas.ARENA, batch = "m3_shield")
     public static void shieldbearerBlocksFromTheFront(GameTestHelper helper) {
         TestArenas.floor(helper, 21);
-        UnitEntity guard = TestArenas.spawnUnit(helper, TdCore.id("shieldbearer"), UNIT_POS);
+        UnitEntity guard = TestArenas.spawnUnit(helper, UnitClasses.SOLDIER_ID, UNIT_POS);
+        guard.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new net.minecraft.world.item.ItemStack(Items.SHIELD));
         guard.setNoAi(true);
         guard.getStats().addModifier(new StatModifier(TdCore.id("test_max_block"), StatType.BLOCK_CHANCE, StatModifier.Operation.FLAT, 10));
         guard.setYRot(0);
@@ -75,7 +77,7 @@ public final class MilestoneThreeUnitLookGameTests {
         helper.assertTrue(blockedFront >= 12, "Blocked only " + blockedFront + "/20 hits from the front at 90%");
         helper.assertTrue(blockedBack == 0, "Blocked " + blockedBack + " hits from behind");
 
-        UnitEntity militia = TestArenas.spawnUnit(helper, UnitClasses.MILITIA_ID, UNIT_POS.offset(4, 0, 0));
+        UnitEntity militia = TestArenas.spawnUnit(helper, UnitClasses.SOLDIER_ID, UNIT_POS.offset(4, 0, 0));
         militia.setNoAi(true);
         helper.assertTrue(hits(militia, front, 20) == 0, "A unit without a shield blocked");
         helper.succeed();
@@ -94,12 +96,13 @@ public final class MilestoneThreeUnitLookGameTests {
         return blocked;
     }
 
-    /** A zombie fighting a Militia near a Shieldbearer turns on the Shieldbearer. */
+    /** A zombie fighting a Soldier (shieldless) near a shielded Soldier turns on the shielded one. */
     @GameTest(template = TestArenas.ARENA, timeoutTicks = 100, batch = "m3_taunt")
     public static void shieldbearerTauntsMonsters(GameTestHelper helper) {
         TestArenas.floor(helper, 21);
-        UnitEntity guard = TestArenas.spawnUnit(helper, TdCore.id("shieldbearer"), UNIT_POS);
-        UnitEntity militia = TestArenas.spawnUnit(helper, UnitClasses.MILITIA_ID, UNIT_POS.offset(4, 0, 0));
+        UnitEntity guard = TestArenas.spawnUnit(helper, UnitClasses.SOLDIER_ID, UNIT_POS);
+        guard.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new net.minecraft.world.item.ItemStack(Items.SHIELD));
+        UnitEntity militia = TestArenas.spawnUnit(helper, UnitClasses.SOLDIER_ID, UNIT_POS.offset(4, 0, 0));
         guard.setNoAi(true);
         militia.setNoAi(true);
         Zombie zombie = helper.spawn(EntityType.ZOMBIE, UNIT_POS.offset(5, 0, 2));

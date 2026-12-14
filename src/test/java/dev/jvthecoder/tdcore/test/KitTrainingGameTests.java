@@ -27,8 +27,8 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
  * Training by handing over a kit: the items go into the unit's hands at once (enchantments kept), a
- * sword then a shield makes a Shieldbearer, and trained units can swap in a better weapon. Uses the real
- * right-click path ({@code Player.interactOn}), like a player in game.
+ * sword trains a Soldier (sword+shield later gives the shielded variant), and trained units can swap in
+ * a better weapon. Uses the real right-click path ({@code Player.interactOn}), like a player in game.
  */
 @GameTestHolder(TdCore.MOD_ID)
 @PrefixGameTestTemplate(false)
@@ -39,34 +39,40 @@ public final class KitTrainingGameTests {
     private KitTrainingGameTests() {
     }
 
-    /** Right-click with an enchanted sword, then a shield: the unit holds both and trains as a Shieldbearer. */
+    /**
+     * Diamond sword is rejected for Recruit training (level gate). Enchanted iron sword is accepted;
+     * enchantments survive training. After training, giving a shield is accepted via equipment_bonuses.
+     */
     @GameTest(template = TestArenas.ARENA, timeoutTicks = 200, batch = "kit_shieldbearer")
-    public static void swordThenShieldTrainsShieldbearer(GameTestHelper helper) {
-        barracks(helper, 2);
+    public static void swordTrainsSoldierShieldAddsBonus(GameTestHelper helper) {
+        barracks(helper, 1);
         UnitEntity recruit = helper.spawn(TdRegistries.UNIT.get(), UNIT_POS);
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
-        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+
+        // Diamond sword requires level 5 — rejected for a Recruit.
+        click(player, recruit, new ItemStack(Items.DIAMOND_SWORD));
+        helper.assertFalse(recruit.isTraining(), "A diamond sword should not start Soldier training on a Recruit");
+        helper.assertTrue(player.getMainHandItem().is(Items.DIAMOND_SWORD), "The rejected diamond sword disappeared");
+
+        // Iron sword (no level gate) with an enchantment — accepted; enchantment must survive training.
+        ItemStack sword = new ItemStack(Items.IRON_SWORD);
         sword.enchant(helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SHARPNESS), 3);
-
         click(player, recruit, sword);
-        helper.assertTrue(recruit.getMainHandItem().is(Items.DIAMOND_SWORD), "The sword is not in the unit's hand");
-        helper.assertTrue(player.getMainHandItem().isEmpty(), "The player kept the sword");
-        helper.assertTrue(recruit.isTraining() && recruit.getTraining().unitClass().equals(UnitClasses.MILITIA_ID),
-                "A sword alone should start Militia training");
-
-        click(player, recruit, new ItemStack(Items.SHIELD));
-        helper.assertTrue(recruit.getOffhandItem().is(Items.SHIELD), "The shield is not in the unit's off hand");
-        helper.assertTrue(recruit.getTraining().unitClass().equals(TdCore.id("shieldbearer")),
-                "Sword and shield should switch to Shieldbearer training, got " + recruit.getTraining().unitClass());
+        helper.assertTrue(recruit.getMainHandItem().is(Items.IRON_SWORD), "The iron sword is not in the unit's hand");
+        helper.assertTrue(player.getMainHandItem().isEmpty(), "The player kept the iron sword");
+        helper.assertTrue(recruit.isTraining() && recruit.getTraining().unitClass().equals(UnitClasses.SOLDIER_ID),
+                "An iron sword should start Soldier training");
 
         // Skip most of the training time.
         Training t = recruit.getTraining();
         recruit.startTraining(new Training(t.unitClass(), t.barracks(), 20, 20));
         helper.succeedWhen(() -> {
-            helper.assertTrue(recruit.getUnitClass().id().equals(TdCore.id("shieldbearer")), "Still " + recruit.getUnitClass().id());
+            helper.assertTrue(recruit.getUnitClass().id().equals(UnitClasses.SOLDIER_ID), "Still " + recruit.getUnitClass().id());
             ItemStack held = recruit.getMainHandItem();
-            helper.assertTrue(held.is(Items.DIAMOND_SWORD) && held.isEnchanted(), "The trained unit lost the player's enchanted sword: " + held);
-            helper.assertTrue(recruit.getOffhandItem().is(Items.SHIELD), "The trained unit lost the shield");
+            helper.assertTrue(held.is(Items.IRON_SWORD) && held.isEnchanted(), "The trained unit lost the enchanted iron sword: " + held);
+            // Now give the trained Soldier a shield — it should be accepted via equipment_bonuses.
+            click(player, recruit, new ItemStack(Items.SHIELD));
+            helper.assertTrue(recruit.getOffhandItem().is(Items.SHIELD), "The trained Soldier did not accept the shield");
         });
     }
 
@@ -82,19 +88,34 @@ public final class KitTrainingGameTests {
         helper.succeed();
     }
 
-    /** A trained Militia takes a better sword and gives its old one back. A shield is refused. */
+    /**
+     * A trained Soldier swaps in a better sword and gives its old one back; a netherite sword is refused
+     * below level 8; a shield is accepted (equipment_bonus) and gives back whatever was in the offhand.
+     */
     @GameTest(template = TestArenas.ARENA, batch = "kit_swap")
     public static void trainedUnitSwapsInABetterWeapon(GameTestHelper helper) {
         TestArenas.floor(helper, 21);
-        UnitEntity militia = TestArenas.spawnUnit(helper, UnitClasses.MILITIA_ID, UNIT_POS);
+        UnitEntity soldier = TestArenas.spawnUnit(helper, UnitClasses.SOLDIER_ID, UNIT_POS);
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
-        click(player, militia, new ItemStack(Items.NETHERITE_SWORD));
-        helper.assertTrue(militia.getMainHandItem().is(Items.NETHERITE_SWORD), "The Militia did not take the netherite sword");
+
+        // Stone sword has no level gate — accepted immediately.
+        click(player, soldier, new ItemStack(Items.STONE_SWORD));
+        helper.assertTrue(soldier.getMainHandItem().is(Items.STONE_SWORD), "The Soldier did not take the stone sword");
         helper.assertTrue(player.getInventory().countItem(Items.IRON_SWORD) == 1, "The old iron sword was not returned");
 
-        click(player, militia, new ItemStack(Items.SHIELD));
-        helper.assertTrue(militia.getOffhandItem().isEmpty(), "A trained Militia took a shield (that would change its class)");
-        helper.assertTrue(player.getMainHandItem().is(Items.SHIELD), "The refused shield was used up");
+        // Diamond sword requires level 5; unit is level 1 — rejected.
+        click(player, soldier, new ItemStack(Items.DIAMOND_SWORD));
+        helper.assertTrue(soldier.getMainHandItem().is(Items.STONE_SWORD), "The Soldier took a diamond sword below level 5");
+        helper.assertTrue(player.getMainHandItem().is(Items.DIAMOND_SWORD), "The rejected diamond sword disappeared");
+
+        // Netherite sword requires level 8; unit is level 1 — rejected.
+        click(player, soldier, new ItemStack(Items.NETHERITE_SWORD));
+        helper.assertTrue(soldier.getMainHandItem().is(Items.STONE_SWORD), "The Soldier took a netherite sword below level 8");
+        helper.assertTrue(player.getMainHandItem().is(Items.NETHERITE_SWORD), "The rejected netherite sword disappeared");
+
+        // Shield is an equipment_bonus item — accepted in offhand.
+        click(player, soldier, new ItemStack(Items.SHIELD));
+        helper.assertTrue(soldier.getOffhandItem().is(Items.SHIELD), "The Soldier did not accept the shield");
         helper.succeed();
     }
 

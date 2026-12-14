@@ -1,7 +1,7 @@
 {
   "training": { "items": { "mainhand": "minecraft:brewing_stand" }, "coins": 40, "ticks": 1000 },
   "resource": { "type": "tdcore:healing_potions", "max": 8, "regen": 0.05 },
-  "attack": { "type": "tdcore:healing_potion", "strong_from_level": 5 },
+  "attack": { "type": "tdcore:healing_potion", "strong_from_level": 5, "lingering_from_level": 5 },
   "base_stats": {
     "max_health": 18, "armor": 1, "damage": 1, "attack_speed": 0.25,
     "range": 10, "movement_speed": 0.3, "health_regen": 0.3

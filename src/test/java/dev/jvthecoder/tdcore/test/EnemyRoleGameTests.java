@@ -427,7 +427,7 @@ public final class EnemyRoleGameTests {
     @GameTest(template = TestArenas.ARENA_LARGE, batch = "roles_sniper", timeoutTicks = 200)
     public static void sniperPicksBackline(GameTestHelper helper) {
         WaveDirector director = setUp(helper);
-        UnitEntity militia = TestArenas.spawnUnit(helper, UnitClasses.MILITIA_ID, new BlockPos(15, 1, 10));
+        UnitEntity militia = TestArenas.spawnUnit(helper, UnitClasses.SOLDIER_ID, new BlockPos(15, 1, 10));
         UnitEntity cleric = TestArenas.spawnUnit(helper, ResourceLocation.parse("tdcore:cleric"), new BlockPos(15, 1, 20));
         militia.setNoAi(true);
         cleric.setNoAi(true);

@@ -58,6 +58,7 @@ import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+import net.minecraft.ChatFormatting;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ArmorItem;
@@ -227,8 +228,18 @@ public class UnitEntity extends PathfinderMob implements VillagerDataHolder {
 
     private void refreshBaseStats() {
         Map<StatType, Double> base = unitClass.statsAtLevel(unitLevel);
+        unitClass.applyEquipmentBonuses(base, this::getItemBySlot);
         stats.setAllBase(base);
         updateLook();
+    }
+
+    @Override
+    public void setItemSlot(EquipmentSlot slot, ItemStack stack) {
+        super.setItemSlot(slot, stack);
+        // Re-apply stats so equipment_bonuses (e.g. shield granting block_chance) take effect immediately.
+        if (unitClass != null && !level().isClientSide()) {
+            refreshBaseStats();
+        }
     }
 
     private void applyStatsToAttributes(boolean fillHealth) {
@@ -395,7 +406,9 @@ public class UnitEntity extends PathfinderMob implements VillagerDataHolder {
         xp = 0;
         applyClass(trained, true);
         home = barracks;
-        post = blockPosition();
+        if (post == null) {
+            post = blockPosition();
+        }
         playSound(SoundEvents.VILLAGER_CELEBRATE, 1.0F, 1.0F);
     }
 
@@ -559,6 +572,8 @@ public class UnitEntity extends PathfinderMob implements VillagerDataHolder {
             Optional<Component> status = training != null ? Optional.of(training.status())
                     : isRecruit() ? Optional.of(Component.translatable("message.tdcore.recruit_hint")) : Optional.empty();
             String resourceKey = getUnitClass().resource().map(UnitEntity::resourceKey).orElse("");
+            String trainingClassKey = training != null
+                    ? "unit." + training.unitClass().getNamespace() + "." + training.unitClass().getPath() : "";
             UnitInfoPayload info = new UnitInfoPayload(getId(),
                     getCustomName() != null ? getCustomName().getString() : "", getUnitClass().translationKey(),
                     unitLevel, MAX_LEVEL, xp, unitLevel >= MAX_LEVEL ? 0 : xpToNextLevel(),
@@ -568,7 +583,7 @@ public class UnitEntity extends PathfinderMob implements VillagerDataHolder {
                     resourceKey, (float) resource, (float) getResourceCapacity(),
                     getMainHandItem().copy(), getOffhandItem().copy(),
                     getItemBySlot(EquipmentSlot.HEAD).copy(), getItemBySlot(EquipmentSlot.CHEST).copy(),
-                    getItemBySlot(EquipmentSlot.LEGS).copy(), getItemBySlot(EquipmentSlot.FEET).copy(), status);
+                    getItemBySlot(EquipmentSlot.LEGS).copy(), getItemBySlot(EquipmentSlot.FEET).copy(), status, trainingClassKey);
             serverPlayer.openMenu(new SimpleMenuProvider((id, inventory, p) -> new UnitMenu(id, inventory, this, info),
                     getDisplayName()), buf -> UnitInfoPayload.STREAM_CODEC.encode(buf, info));
         }
@@ -577,6 +592,18 @@ public class UnitEntity extends PathfinderMob implements VillagerDataHolder {
 
     /** Puts the held armor piece on, handing back whatever the unit wore in that slot. */
     private void wearArmor(Player player, ItemStack held, EquipmentSlot slot) {
+        if (!isRecruit() && !isTraining()) {
+            ArmorItem armorItem = (ArmorItem) held.getItem();
+            ResourceLocation matId = armorItem.getMaterial().unwrapKey()
+                    .map(k -> k.location()).orElse(ResourceLocation.withDefaultNamespace("unknown"));
+            int minLevel = "minecraft:netherite".equals(matId.toString()) ? 8 :
+                          "minecraft:diamond".equals(matId.toString()) ? 5 : 1;
+            if (minLevel > getUnitLevel()) {
+                player.displayClientMessage(Component.translatable("message.tdcore.unit_level_too_low", minLevel)
+                        .withStyle(ChatFormatting.RED), true);
+                return;
+            }
+        }
         ItemStack previous = getItemBySlot(slot);
         setItemSlot(slot, held.copyWithCount(1));
         setDropChance(slot, 2.0F); // the player's gear always drops back

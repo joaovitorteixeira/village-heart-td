@@ -15,6 +15,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
@@ -47,6 +48,8 @@ public class UnitMenu extends AbstractContainerMenu {
     /** What the sheet shows; only on the client (sent when the menu opens). */
     @Nullable
     private final UnitInfoPayload info;
+    /** Live training progress synced every tick: slot 0 = percent (−1 if not training), slot 1 = seconds left. */
+    private final SimpleContainerData trainingData = new SimpleContainerData(2);
 
     /** Client side: rebuilt from the data the server sent with the open request. */
     public static UnitMenu fromNetwork(int id, Inventory playerInventory, RegistryFriendlyByteBuf buf) {
@@ -72,6 +75,27 @@ public class UnitMenu extends AbstractContainerMenu {
         for (int col = 0; col < 9; col++) {
             addSlot(new Slot(playerInventory, col, INVENTORY_X + col * SLOT_SIZE + 1, INVENTORY_Y + 3 * SLOT_SIZE + 5));
         }
+        addDataSlots(trainingData);
+    }
+
+    /** Training percent (0–100) live from the server, or −1 when not training. */
+    public int getTrainingPercent() {
+        return trainingData.get(0);
+    }
+
+    /** Training seconds left, live from the server. */
+    public int getTrainingSecondsLeft() {
+        return trainingData.get(1);
+    }
+
+    @Override
+    public void broadcastChanges() {
+        if (unit != null) {
+            dev.jvthecoder.tdcore.barracks.Training t = unit.getTraining();
+            trainingData.set(0, t != null ? t.percent() : -1);
+            trainingData.set(1, t != null ? t.secondsLeft() : 0);
+        }
+        super.broadcastChanges();
     }
 
     @Nullable

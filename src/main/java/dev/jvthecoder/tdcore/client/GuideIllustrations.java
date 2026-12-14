@@ -123,25 +123,30 @@ final class GuideIllustrations {
         icon(g, TdRegistries.UNIT_SPAWN_EGG.get(), x + 34, y + 4, 0.6F);
     }
 
-    /** Recruit + item = class: bow, sword, shield, brewing stand. */
+    /** Recruit + item = class: 5 classes in a 3×2 grid; compat items render as air when the mod is absent. */
     private static void training(GuiGraphics g, Font font, int x, int y) {
-        Object[][] rows = {
-                {Items.BOW, "unit.tdcore.archer"},
-                {Items.IRON_SWORD, "unit.tdcore.militia"},
-                {Items.SHIELD, "unit.tdcore.shieldbearer"},
-                {Items.BREWING_STAND, "unit.tdcore.cleric"}};
-        for (int i = 0; i < rows.length; i++) {
-            int col = i % 2;
-            int row = i / 2;
-            int rx = x + 4 + col * 62;
+        Object[][] entries = {
+                {Items.BOW,           "unit.tdcore.archer"},
+                {Items.IRON_SWORD,    "unit.tdcore.soldier"},
+                {Items.BREWING_STAND, "unit.tdcore.cleric"},
+                {"create:wrench",                 "unit.tdcore.engineer"},
+                {"ars_nouveau:novice_spell_book",  "unit.tdcore.apprentice_mage"}};
+        for (int i = 0; i < entries.length; i++) {
+            int col = i % 3;
+            int row = i / 3;
+            int rx = x + 2 + col * 42;
             int ry = y + 6 + row * 26;
             icon(g, TdRegistries.UNIT_SPAWN_EGG.get(), rx, ry, 0.75F);
             small(g, font, Component.literal("+"), rx + 13, ry + 3, MUTED);
-            icon(g, (ItemLike) rows[i][0], rx + 18, ry, 0.75F);
+            Object item = entries[i][0];
+            if (item instanceof ItemLike il) {
+                icon(g, il, rx + 18, ry, 0.75F);
+            } else {
+                icon(g, (String) item, rx + 18, ry, 0.75F);
+            }
             small(g, font, Component.literal("→"), rx + 31, ry + 3, MUTED);
-            small(g, font, Component.translatable((String) rows[i][1]), rx, ry + 15, LILAC);
+            small(g, font, Component.translatable((String) entries[i][1]), rx, ry + 15, LILAC);
         }
-        icon(g, TdRegistries.BARRACKS.get(), x + WIDTH - 18, y + 4, 0.75F);
     }
 
     /** The Command Sceptre sends a unit to a post: the unit walks there and holds it. */
@@ -159,7 +164,7 @@ final class GuideIllustrations {
 
     /** A tiny unit sheet: hearts, bars and the armor slots. */
     private static void sheet(GuiGraphics g, int x, int y) {
-        g.blitSprite(FRAME, x + 8, y + 4, WIDTH - 16, HEIGHT - 8);
+        g.blitSprite(FRAME, x + 8, y + 4, WIDTH - 16, HEIGHT - 6);
         g.fill(x + 16, y + 11, x + 40, y + 43, 0xFF1E1838);
         icon(g, TdRegistries.UNIT_SPAWN_EGG.get(), x + 20, y + 19, 1F);
         for (int i = 0; i < 5; i++) {
@@ -179,7 +184,7 @@ final class GuideIllustrations {
             icon(g, pieces[i], x + 8 + i * 18, y + 8, 1F);
             g.blitSprite(SLOT, x + 7 + i * 18, y + 35, 18, 18);
         }
-        arrow(g, x + 42, y + 26, x + 42, y + 33, GOLD);
+        arrow(g, x + 42, y + 26, x + 42, y + 35, GOLD);
         icon(g, TdRegistries.UNIT_SPAWN_EGG.get(), x + WIDTH - 36, y + 16, 1.5F);
     }
 
@@ -219,6 +224,11 @@ final class GuideIllustrations {
         g.pose().scale(scale, scale, 1F);
         g.renderItem(new ItemStack(item), 0, 0);
         g.pose().popPose();
+    }
+
+    private static void icon(GuiGraphics g, String id, int x, int y, float scale) {
+        ResourceLocation key = ResourceLocation.tryParse(id);
+        if (key != null) icon(g, net.minecraft.core.registries.BuiltInRegistries.ITEM.get(key), x, y, scale);
     }
 
     private static void small(GuiGraphics g, Font font, Component text, int x, int y, int color) {

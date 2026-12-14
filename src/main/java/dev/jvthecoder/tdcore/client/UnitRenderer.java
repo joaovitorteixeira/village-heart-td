@@ -49,7 +49,15 @@ public class UnitRenderer extends MobRenderer<UnitEntity, UnitModel> {
                 }
             }
         });
-        addLayer(new ItemInHandLayer<>(this, context.getItemInHandRenderer()));
+        addLayer(new ItemInHandLayer<>(this, context.getItemInHandRenderer()) {
+            @Override
+            public void render(PoseStack poseStack, MultiBufferSource buffer, int packedLight, UnitEntity unit, float limbSwing,
+                               float limbSwingAmount, float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
+                if (UnitModel.isArmed(unit)) {
+                    super.render(poseStack, buffer, packedLight, unit, limbSwing, limbSwingAmount, partialTick, ageInTicks, netHeadYaw, headPitch);
+                }
+            }
+        });
         addLayer(new ArmorLayer(this, new HumanoidArmorModel<>(context.bakeLayer(ModelLayers.ZOMBIE_VILLAGER_INNER_ARMOR)),
                 new HumanoidArmorModel<>(context.bakeLayer(ModelLayers.ZOMBIE_VILLAGER_OUTER_ARMOR))));
     }

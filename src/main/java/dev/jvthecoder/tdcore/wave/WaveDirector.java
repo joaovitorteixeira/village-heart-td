@@ -30,9 +30,13 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.monster.AbstractSkeleton;
+import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -162,7 +166,7 @@ public final class WaveDirector extends SavedData {
     @Nullable
     public Component portalPlacementProblem(ServerLevel level, BlockPos pos) {
         if (corePos == null) {
-            return Component.translatable("message.tdcore.portal_needs_core");
+            return null; // No Core yet — portal registers freely, mobs will spawn here once a Core is placed.
         }
         if (!level.dimension().equals(coreDimension)) {
             return Component.translatable("message.tdcore.portal_wrong_dimension");
@@ -428,6 +432,11 @@ public final class WaveDirector extends SavedData {
         double oz = portal != null ? (level.random.nextDouble() - 0.5) : 0.0;
         mob.moveTo(at.getX() + 0.5 + ox, at.getY(), at.getZ() + 0.5 + oz, level.random.nextFloat() * 360.0F, 0.0F);
         EventHooks.finalizeMobSpawn(mob, level, level.getCurrentDifficultyAt(at), MobSpawnType.EVENT, null);
+        if ((mob instanceof Zombie || mob instanceof AbstractSkeleton)
+                && mob.getItemBySlot(EquipmentSlot.HEAD).isEmpty()) {
+            mob.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET));
+            mob.setDropChance(EquipmentSlot.HEAD, 0.0F);
+        }
         EnemyRole role = EnemyRoles.get(roleId);
         if (role == null) {
             role = EnemyRoles.rollPromotion(level.random, type, round);

@@ -188,10 +188,18 @@ public final class UnitScreen extends AbstractContainerScreen<UnitMenu> {
             g.blitSprite(SLOT, left + slot.x - 1, top + slot.y - 1, 18, 18);
         }
 
-        // Training progress or the Recruit hint, under the experience bar (as many lines as fit).
+        // Training progress (live) or the Recruit hint, under the experience bar (as many lines as fit).
         int statusY = y + 16;
-        info.status().ifPresent(status -> {
-            List<FormattedCharSequence> lines = font.split(status, inner * 4 / 3);
+        int trainingPct = menu.getTrainingPercent();
+        Component statusMsg;
+        if (trainingPct >= 0 && !info.trainingClassKey().isEmpty()) {
+            statusMsg = Component.translatable("message.tdcore.training_status",
+                    Component.translatable(info.trainingClassKey()), trainingPct, menu.getTrainingSecondsLeft());
+        } else {
+            statusMsg = info.status().orElse(null);
+        }
+        if (statusMsg != null) {
+            List<FormattedCharSequence> lines = font.split(statusMsg, inner * 4 / 3);
             int fit = Math.max(0, (top + STATS_Y - 1 - statusY) / 7);
             g.pose().pushPose();
             g.pose().translate(x, statusY, 0);
@@ -200,7 +208,7 @@ public final class UnitScreen extends AbstractContainerScreen<UnitMenu> {
                 g.drawString(font, lines.get(i), 0, Math.round(i * 7 / 0.75F), MUTED, false);
             }
             g.pose().popPose();
-        });
+        }
     }
 
     @Override

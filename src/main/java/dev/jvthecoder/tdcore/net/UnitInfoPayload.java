@@ -21,7 +21,8 @@ public record UnitInfoPayload(int entityId, String name, String classKey, int le
                               float health, float maxHealth, float armor, float damage, float attackSpeed, float range,
                               String resourceKey, float resource, float resourceCapacity,
                               ItemStack mainHand, ItemStack offHand,
-                              ItemStack head, ItemStack chest, ItemStack legs, ItemStack feet, Optional<Component> status)
+                              ItemStack head, ItemStack chest, ItemStack legs, ItemStack feet, Optional<Component> status,
+                              String trainingClassKey)
 {
 
     public static final StreamCodec<RegistryFriendlyByteBuf, UnitInfoPayload> STREAM_CODEC =
@@ -54,6 +55,7 @@ public record UnitInfoPayload(int entityId, String name, String classKey, int le
         ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, legs);
         ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, feet);
         STATUS_CODEC.encode(buf, status);
+        buf.writeUtf(trainingClassKey);
     }
 
     private static UnitInfoPayload read(RegistryFriendlyByteBuf buf) {
@@ -62,6 +64,7 @@ public record UnitInfoPayload(int entityId, String name, String classKey, int le
                 buf.readFloat(), buf.readUtf(), buf.readFloat(), buf.readFloat(),
                 ItemStack.OPTIONAL_STREAM_CODEC.decode(buf), ItemStack.OPTIONAL_STREAM_CODEC.decode(buf),
                 ItemStack.OPTIONAL_STREAM_CODEC.decode(buf), ItemStack.OPTIONAL_STREAM_CODEC.decode(buf),
-                ItemStack.OPTIONAL_STREAM_CODEC.decode(buf), ItemStack.OPTIONAL_STREAM_CODEC.decode(buf), STATUS_CODEC.decode(buf));
+                ItemStack.OPTIONAL_STREAM_CODEC.decode(buf), ItemStack.OPTIONAL_STREAM_CODEC.decode(buf),
+                STATUS_CODEC.decode(buf), buf.readUtf());
     }
 }

@@ -120,7 +120,7 @@ public final class MilestoneThreeGameTests {
     public static void clericHealsAHurtUnit(GameTestHelper helper) {
         TestArenas.floor(helper, 21);
         UnitEntity cleric = TestArenas.spawnUnit(helper, CLERIC, UNIT_POS);
-        UnitEntity militia = TestArenas.spawnUnit(helper, UnitClasses.MILITIA_ID, UNIT_POS.offset(3, 0, 0));
+        UnitEntity militia = TestArenas.spawnUnit(helper, UnitClasses.SOLDIER_ID, UNIT_POS.offset(3, 0, 0));
         militia.setHealth(5.0F);
         double potionsBefore = cleric.getResourceAmount();
 
@@ -195,7 +195,7 @@ public final class MilestoneThreeGameTests {
     @GameTest(template = TestArenas.ARENA, timeoutTicks = 100, batch = "m3_baton")
     public static void batonMovesAUnitsPost(GameTestHelper helper) {
         TestArenas.floor(helper, 21);
-        UnitEntity unit = TestArenas.spawnUnit(helper, UnitClasses.MILITIA_ID, UNIT_POS);
+        UnitEntity unit = TestArenas.spawnUnit(helper, UnitClasses.SOLDIER_ID, UNIT_POS);
         Player player = helper.makeMockPlayer(GameType.CREATIVE);
         ItemStack baton = new ItemStack(TdRegistries.COMMAND_BATON.get());
         player.setItemInHand(InteractionHand.MAIN_HAND, baton);
@@ -214,7 +214,7 @@ public final class MilestoneThreeGameTests {
     @GameTest(template = TestArenas.ARENA, batch = "m3_classes")
     public static void classesLoadFromJson(GameTestHelper helper) {
         TestArenas.floor(helper, 21);
-        for (String name : new String[]{"recruit", "militia", "archer", "cleric", "shieldbearer"}) {
+        for (String name : new String[]{"recruit", "soldier", "archer", "cleric"}) {
             helper.assertTrue(UnitClasses.get(TdCore.id(name)) != null, "Class " + name + " did not load");
         }
         boolean ars = ModList.get().isLoaded(Compat.ARS_NOUVEAU);

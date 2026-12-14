@@ -41,8 +41,12 @@ public final class TdCommands {
                 }))
                 .then(Commands.literal("round").requires(s -> s.hasPermission(2))
                         .then(Commands.argument("round", IntegerArgumentType.integer(1)).executes(ctx -> {
+                            WaveDirector d = director(ctx);
+                            if (d.getCorePos() == null) {
+                                return reply(ctx, "No Heart of the Village placed.", false);
+                            }
                             int next = IntegerArgumentType.getInteger(ctx, "round");
-                            director(ctx).setNextRound(server(ctx), next, 20 * 10);
+                            d.setNextRound(server(ctx), next, 20 * 10);
                             return reply(ctx, "Next round is " + next + ", starting in 10 s.", true);
                         })))
                 .then(Commands.literal("prep").requires(s -> s.hasPermission(2))

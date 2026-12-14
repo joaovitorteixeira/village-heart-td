@@ -41,7 +41,7 @@ public final class MilestoneOneGameTests {
     @GameTest(template = ARENA, timeoutTicks = 800, batch = "gate")
     public static void militiaDefendsCoreFromZombie(GameTestHelper helper) {
         CoreBlockEntity core = buildArenaWithCore(helper);
-        UnitEntity militia = TestArenas.spawnUnit(helper, UnitClasses.MILITIA_ID, MILITIA_POST);
+        UnitEntity militia = TestArenas.spawnUnit(helper, UnitClasses.SOLDIER_ID, MILITIA_POST);
         Zombie zombie = helper.spawn(EntityType.ZOMBIE, ZOMBIE_START);
 
         helper.onEachTick(() -> {
@@ -86,7 +86,7 @@ public final class MilestoneOneGameTests {
     @GameTest(template = ARENA, batch = "unit_save")
     public static void unitStatsSurviveSaveAndLoad(GameTestHelper helper) {
         buildArena(helper);
-        UnitEntity unit = TestArenas.spawnUnit(helper, UnitClasses.MILITIA_ID, MILITIA_POST);
+        UnitEntity unit = TestArenas.spawnUnit(helper, UnitClasses.SOLDIER_ID, MILITIA_POST);
         unit.gainXp(unit.xpToNextLevel());
         unit.getStats().addModifier(new StatModifier(TdCore.id("test_armor"), StatType.ARMOR, StatModifier.Operation.FLAT, 3.0));
         unit.getStats().addModifier(new StatModifier(TdCore.id("test_damage"), StatType.DAMAGE, StatModifier.Operation.PERCENT, 0.5));

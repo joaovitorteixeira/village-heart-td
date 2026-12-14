@@ -31,23 +31,28 @@ import java.util.Optional;
  * A glyph is a full id ({@code "ars_nouveau:glyph_harm"}) or a short name, which means
  * {@code ars_nouveau:glyph_<name>}. The unit faces the target, the spell is resolved through Ars'
  * normal resolver with the unit as caster, and Ars charges the spell's cost to the unit's mana.
+ *
+ * <p>From {@code dual_from_level} the unit fires two bolts per cast (±15° spread), doubling the mana cost.
  */
 public final class ArsSpellAttack implements UnitAttack {
     public static final MapCodec<ArsSpellAttack> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
             Codec.STRING.listOf().fieldOf("spell").forGetter(a -> a.glyphNames),
-            Codec.intRange(1, 1200).optionalFieldOf("cooldown_ticks").forGetter(a -> a.cooldownTicks)
+            Codec.intRange(1, 1200).optionalFieldOf("cooldown_ticks").forGetter(a -> a.cooldownTicks),
+            Codec.intRange(1, 100).optionalFieldOf("dual_from_level", 100).forGetter(a -> a.dualFromLevel)
     ).apply(i, ArsSpellAttack::new));
 
     private final List<String> glyphNames;
     private final Optional<Integer> cooldownTicks;
+    private final int dualFromLevel;
     /** Built on first use: glyphs are registered after data is parsed at startup. */
     @Nullable
     private Spell spell;
     private boolean broken = false;
 
-    public ArsSpellAttack(List<String> glyphNames, Optional<Integer> cooldownTicks) {
+    public ArsSpellAttack(List<String> glyphNames, Optional<Integer> cooldownTicks, int dualFromLevel) {
         this.glyphNames = List.copyOf(glyphNames);
         this.cooldownTicks = cooldownTicks;
+        this.dualFromLevel = dualFromLevel;
     }
 
     @Override
@@ -112,9 +117,17 @@ public final class ArsSpellAttack implements UnitAttack {
         return s == null ? Integer.MAX_VALUE : s.getCost();
     }
 
+    private boolean isDual(UnitEntity unit) {
+        return unit.getUnitLevel() >= dualFromLevel;
+    }
+
     @Override
     public boolean canAttack(UnitEntity unit, LivingEntity target) {
-        return spellFor(unit) != null && unit.getResourceAmount() >= costFor(unit);
+        if (spellFor(unit) == null) {
+            return false;
+        }
+        double needed = isDual(unit) ? costFor(unit) * 2.0 : costFor(unit);
+        return unit.getResourceAmount() >= needed;
     }
 
     @Override
@@ -124,8 +137,19 @@ public final class ArsSpellAttack implements UnitAttack {
             return false;
         }
         unit.faceTarget(target);
-        SpellResolver resolver = new SpellResolver(new SpellContext(unit.level(), s, unit, new UnitSpellCaster(unit))).withSilent(true);
-        return resolver.onCast(unit.getMainHandItem(), unit.level());
+        boolean fired = new SpellResolver(new SpellContext(unit.level(), s, unit, new UnitSpellCaster(unit))).withSilent(true)
+                .onCast(unit.getMainHandItem(), unit.level());
+        if (fired && isDual(unit)) {
+            // Second bolt: rotate head 15° and cast again, then restore.
+            float savedYaw = unit.yHeadRot;
+            unit.yHeadRot = savedYaw + 15.0F;
+            unit.yBodyRot = unit.yHeadRot;
+            new SpellResolver(new SpellContext(unit.level(), s, unit, new UnitSpellCaster(unit))).withSilent(true)
+                    .onCast(unit.getMainHandItem(), unit.level());
+            unit.yHeadRot = savedYaw;
+            unit.yBodyRot = savedYaw;
+        }
+        return fired;
     }
 
     @Override

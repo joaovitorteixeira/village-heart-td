@@ -190,9 +190,12 @@ public class TurretBlockEntity extends KineticBlockEntity {
     private void fire(ServerLevel level, UnitEntity engineer, Monster target, ItemStack item) {
         Vec3 muzzle = muzzle();
         double speed = Math.max(0.1, stats.get(StatType.PROJECTILE_SPEED));
+        // Engineer level reduces spread (negative per_level spread value) and improves aim prediction.
+        double spread = Math.max(0, stats.get(StatType.SPREAD) + engineer.getStats().get(StatType.SPREAD));
+        double aimPred = Mth.clamp(stats.get(StatType.AIM_PREDICTION) + engineer.getStats().get(StatType.AIM_PREDICTION), 0, 1);
         Vec3 aimAt = target.getBoundingBox().getCenter();
         double flightTicks = aimAt.distanceTo(muzzle) / speed;
-        aimAt = aimAt.add(target.getDeltaMovement().multiply(1, 0, 1).scale(flightTicks * Mth.clamp(stats.get(StatType.AIM_PREDICTION), 0, 1)));
+        aimAt = aimAt.add(target.getDeltaMovement().multiply(1, 0, 1).scale(flightTicks * aimPred));
         Vec3 aim = aimAt.subtract(muzzle);
 
         TurretShot shot = CreateCompat.TURRET_SHOT.get().create(level);
@@ -203,7 +206,7 @@ public class TurretBlockEntity extends KineticBlockEntity {
         shot.setPos(muzzle);
         shot.setOwner(engineer); // kills give the Engineer XP; units and players are never hit
         shot.configure((float) stats.get(StatType.DAMAGE), (int) Math.ceil(stats.get(StatType.RANGE) * 1.5 / speed) + 10);
-        shot.shoot(aim.x, aim.y, aim.z, (float) speed, (float) Math.max(0, stats.get(StatType.SPREAD)));
+        shot.shoot(aim.x, aim.y, aim.z, (float) speed, (float) spread);
         level.addFreshEntity(shot);
         level.playSound(null, worldPosition, SoundEvents.CROSSBOW_SHOOT, SoundSource.BLOCKS, 0.8F, 1.4F);
     }

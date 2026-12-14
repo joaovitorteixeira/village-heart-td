@@ -20,8 +20,13 @@ Healer. Throws splash potions of Healing at hurt allies.
 - Every half second it looks for the **most hurt ally** (unit or player) **below 80% health** within 10 blocks of
   its post, and throws a potion at it.
 - About one throw every 4 seconds (Attack Speed 0.25).
-- From **level 5** it throws Healing II. (Clerics don't gain XP yet, so this needs a future update.)
 - It never attacks monsters.
+
+## Level 5 milestone: Lingering Healing
+
+From level 5 the Cleric throws **Lingering potions of Strong Healing** instead of Splash potions. The cloud
+stays on the ground for a few seconds, healing any ally that walks through it. This makes the Cleric much more
+efficient in a fight where your Soldiers are trading hits and stepping around.
 
 ## Potions
 
@@ -33,3 +38,4 @@ Healer. Throws splash potions of Healing at hurt allies.
 
 - Place it in the middle of your group, within 10 blocks of everyone it should cover.
 - A brewing setup feeding a chest next to it keeps it going all game.
+- At level 5 the lingering cloud covers a Soldier that keeps stepping in and out of range — good synergy.
