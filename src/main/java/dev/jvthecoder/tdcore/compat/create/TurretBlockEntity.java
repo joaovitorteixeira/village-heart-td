@@ -109,10 +109,16 @@ public class TurretBlockEntity extends KineticBlockEntity {
         }
     };
     private int cooldown = 0;
+    private boolean manned = false; // server-computed, synced to client for the screen
 
     public TurretBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
         stats.setAllBase(BASE_STATS);
+    }
+
+    /** True when an Engineer with a post within {@link #CREW_DISTANCE} is present; synced to clients. */
+    public boolean isManned() {
+        return manned;
     }
 
     /** The Turret's stats. Add a StatModifier here to upgrade it; it is saved with the block. */
@@ -219,6 +225,7 @@ public class TurretBlockEntity extends KineticBlockEntity {
             }
         }
         setChanged();
+        sendData();
     }
 
     @Override
@@ -231,6 +238,11 @@ public class TurretBlockEntity extends KineticBlockEntity {
             UnitEntity crew = findEngineer();
             if (crew != null) {
                 crew.holdStation(STATION_REFRESH * 2); // the Engineer stays here instead of chasing monsters
+            }
+            boolean nowManned = crew != null;
+            if (nowManned != manned) {
+                manned = nowManned;
+                sendData();
             }
         }
         if (getSpeed() == 0 || isOverStressed()) {
@@ -336,9 +348,10 @@ public class TurretBlockEntity extends KineticBlockEntity {
     @Override
     protected void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         super.write(tag, registries, clientPacket);
+        tag.put("Ammo", ammo.serializeNBT(registries));
+        tag.put("Upgrades", upgrades.serializeNBT(registries));
+        tag.putBoolean("Manned", manned);
         if (!clientPacket) {
-            tag.put("Ammo", ammo.serializeNBT(registries));
-            tag.put("Upgrades", upgrades.serializeNBT(registries));
             tag.put("Stats", stats.save());
             tag.putInt("Cooldown", cooldown);
         }
@@ -347,15 +360,17 @@ public class TurretBlockEntity extends KineticBlockEntity {
     @Override
     protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         super.read(tag, registries, clientPacket);
+        ammo.deserializeNBT(registries, tag.getCompound("Ammo"));
+        if (tag.contains("Upgrades")) {
+            upgrades.deserializeNBT(registries, tag.getCompound("Upgrades"));
+        }
+        manned = tag.getBoolean("Manned");
+        stats.setAllBase(BASE_STATS);
+        rebuildUpgrades();
         if (!clientPacket) {
-            ammo.deserializeNBT(registries, tag.getCompound("Ammo"));
-            if (tag.contains("Upgrades")) {
-                upgrades.deserializeNBT(registries, tag.getCompound("Upgrades"));
-                rebuildUpgrades(); // re-apply modifiers after load
-            }
             if (tag.contains("Stats")) {
                 stats.load(tag.getCompound("Stats"));
-                stats.setAllBase(BASE_STATS); // base values come from code; saves keep only the upgrades
+                stats.setAllBase(BASE_STATS);
             }
             cooldown = tag.getInt("Cooldown");
         }

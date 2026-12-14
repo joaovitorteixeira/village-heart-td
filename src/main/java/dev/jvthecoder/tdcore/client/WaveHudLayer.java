@@ -19,7 +19,7 @@ import net.minecraft.world.item.Items;
  * countdown or a monsters bar, the Heart's health bar, and this round's modifiers and enemy roles.
  */
 public final class WaveHudLayer implements LayeredDraw.Layer {
-    static final ResourceLocation FRAME = TdCore.id("frame");
+    public static final ResourceLocation FRAME = TdCore.id("frame");
     static final ResourceLocation SEAL = TdCore.id("seal");
     static final ResourceLocation BAR_TRACK = TdCore.id("bar_track");
     static final ResourceLocation BAR_HEART = TdCore.id("bar_heart");
@@ -28,13 +28,13 @@ public final class WaveHudLayer implements LayeredDraw.Layer {
     static final ResourceLocation HEART = ResourceLocation.withDefaultNamespace("hud/heart/full");
     static final ResourceLocation HEART_CONTAINER = ResourceLocation.withDefaultNamespace("hud/heart/container");
 
-    static final int GOLD = 0xFFE3B341;
-    static final int SPARK = 0xFFFFE08A;
-    static final int LILAC = 0xFFC9A6FF;
-    static final int CYAN = 0xFF3FE0D0;
-    static final int ROSE = 0xFFFF8FA3;
-    static final int MUTED = 0xFF8A93A6;
-    static final int TEXT = 0xFFEDE6FF;
+    public static final int GOLD  = 0xFFE3B341;
+    public static final int SPARK = 0xFFFFE08A;
+    public static final int LILAC = 0xFFC9A6FF;
+    public static final int CYAN  = 0xFF3FE0D0;
+    public static final int ROSE  = 0xFFFF8FA3;
+    public static final int MUTED = 0xFF8A93A6;
+    public static final int TEXT  = 0xFFEDE6FF;
 
     // The strip is laid out from (0, 0), then scaled down and centred at the top of the screen.
     private static final int X = 0;

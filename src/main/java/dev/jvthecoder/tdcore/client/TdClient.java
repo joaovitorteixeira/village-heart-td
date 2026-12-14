@@ -39,6 +39,9 @@ public final class TdClient {
     @SubscribeEvent
     public static void clientSetup(FMLClientSetupEvent event) {
         dev.jvthecoder.tdcore.guide.GuideBook.setOpener(() -> Minecraft.getInstance().setScreen(new GuideScreen()));
+        if (ModList.get().isLoaded(Compat.CREATE)) {
+            CreateClientCompat.registerScreenOpeners();
+        }
     }
 
     @SubscribeEvent

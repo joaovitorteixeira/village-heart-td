@@ -2,7 +2,6 @@ package dev.jvthecoder.tdcore.compat.create;
 
 import com.simibubi.create.content.kinetics.base.KineticBlock;
 import com.simibubi.create.foundation.block.IBE;
-import dev.jvthecoder.tdcore.stat.StatType;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -19,11 +18,18 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 
+import java.util.function.Consumer;
+
+
+
 /**
  * The Turret: a Create kinetic block driven by a shaft from below. An Engineer posted next to it mans
  * it; it then fires iron nuggets from its inventory at monsters, faster the faster it spins.
  */
 public class TurretBlock extends KineticBlock implements IBE<TurretBlockEntity> {
+    /** Set by TdClient (client-only) to open the turret GUI; no-op until registered. */
+    public static volatile Consumer<BlockPos> openScreen = pos -> {};
+
     public TurretBlock(Properties properties) {
         super(properties);
     }
@@ -36,10 +42,6 @@ public class TurretBlock extends KineticBlock implements IBE<TurretBlockEntity> 
     @Override
     public boolean hasShaftTowards(LevelReader level, BlockPos pos, BlockState state, Direction face) {
         return face == Direction.DOWN;
-    }
-
-    private static String fmt(double value) {
-        return value == Math.rint(value) ? String.valueOf((long) value) : String.format(java.util.Locale.ROOT, "%.1f", value);
     }
 
     @Override
@@ -80,20 +82,21 @@ public class TurretBlock extends KineticBlock implements IBE<TurretBlockEntity> 
             if (!level.isClientSide()) {
                 ItemStack rest = ItemHandlerHelper.insertItem(turret.getAmmo(), stack.copy(), false);
                 stack.setCount(rest.getCount());
+                turret.sendData(); // push updated ammo count to clients
             }
             return ItemInteractionResult.sidedSuccess(level.isClientSide());
         });
     }
 
     /**
-     * Right-click with an empty hand: show stats and installed upgrades.
+     * Right-click with an empty hand: open the Turret screen (client) or handle sneak on server.
      * Sneak + empty hand: return the most recently installed upgrade item.
      */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        return onBlockEntityUse(level, pos, turret -> {
+        if (player.isShiftKeyDown()) {
             if (!level.isClientSide()) {
-                if (player.isShiftKeyDown()) {
+                return onBlockEntityUse(level, pos, turret -> {
                     ItemStack removed = turret.removeFirstUpgrade();
                     if (!removed.isEmpty()) {
                         if (!player.addItem(removed)) {
@@ -104,30 +107,13 @@ public class TurretBlock extends KineticBlock implements IBE<TurretBlockEntity> 
                                         .withStyle(ChatFormatting.YELLOW), false);
                     }
                     return InteractionResult.sidedSuccess(false);
-                }
-                player.displayClientMessage(Component.translatable("message.tdcore.turret_status",
-                        (int) Math.abs(turret.getSpeed()), turret.countAmmo(),
-                        Component.translatable(turret.findEngineer() != null ? "message.tdcore.turret_manned" : "message.tdcore.turret_unmanned"))
-                        .withStyle(ChatFormatting.GOLD), false);
-                var stats = turret.getStats();
-                double perSecond = 20.0 / turret.intervalTicks(turret.findEngineer());
-                player.displayClientMessage(Component.translatable("message.tdcore.turret_stats",
-                        fmt(stats.get(StatType.DAMAGE)), fmt(stats.get(StatType.RANGE)),
-                        fmt(stats.get(StatType.PROJECTILE_SPEED) * 20), turret.getSpeed() == 0 ? "0" : fmt(perSecond))
-                        .withStyle(ChatFormatting.GRAY), false);
-                java.util.List<String> installedKeys = turret.installedUpgradeKeys();
-                if (!installedKeys.isEmpty()) {
-                    StringBuilder sb = new StringBuilder();
-                    for (int i = 0; i < installedKeys.size(); i++) {
-                        if (i > 0) sb.append(", ");
-                        sb.append(net.minecraft.network.chat.Component.translatable(installedKeys.get(i)).getString());
-                    }
-                    player.displayClientMessage(
-                            Component.translatable("message.tdcore.turret_upgrades", sb.toString())
-                                    .withStyle(ChatFormatting.AQUA), false);
-                }
+                });
             }
-            return InteractionResult.sidedSuccess(level.isClientSide());
-        });
+            return InteractionResult.SUCCESS;
+        }
+        if (level.isClientSide()) {
+            openScreen.accept(pos);
+        }
+        return InteractionResult.sidedSuccess(level.isClientSide());
     }
 }
